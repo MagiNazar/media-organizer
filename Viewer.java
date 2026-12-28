@@ -45,10 +45,15 @@ final class Viewer {
    dialog.setOnDismissListener(d->{handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog)a.preview=null;});
    dialog.show();
  }
+ final Map<Item,String> sizes=new HashMap<>();
  void info(Item x){
-   new AlertDialog.Builder(a).setTitle(x.name).setMessage(x.path+"\n"+x.width+" × "+x.height+" · "+Logic.size(x.bytes)+"\n"+new Date(x.time)+(a.locked(x)?"\nProtected":"")).setPositiveButton("OK",null).show();
+   String details=sizes.getOrDefault(x,"Original  "+x.width+" × "+x.height);
+   if(!x.video)details+="\n\nTo save memory, previews are limited to 4,096 pixels per side and "+(other==null?"12 MP for one photo.":"6 MP per photo when comparing.")+" Zooming can look soft. Your original is unchanged.";
+   new AlertDialog.Builder(a).setTitle(x.name).setMessage(x.path+"\n"+Logic.size(x.bytes)+" · "+new Date(x.time)+"\n"+details+(a.locked(x)?"\nProtected":"")).setPositiveButton("OK",null).show();
  }
  void photo(){
+   TextView hint=a.label("Reduced preview · Original unchanged · Tap for details",13,MINT);
+   hint.setVisibility(View.GONE);root.addView(hint);
    CanvasView canvas=new CanvasView();a.flex(root,canvas);
    if(other!=null){
      LinearLayout row=a.box(true);controls.addView(row);
@@ -62,12 +67,19 @@ final class Viewer {
      for(Item x:new Item[]{item,other}){
        if(x==null)return;
        try{
+         int[] original=new int[2];
          Bitmap bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.getContentResolver(),x.uri),(d,info,src)->{
            int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+           original[0]=w;original[1]=h;
            double cap=Math.min(4096d/Math.max(w,h),Math.sqrt((other==null?12000000d:6000000d)/((double)w*h)));
            if(cap<1)d.setTargetSize(Math.max(1,(int)(w*cap)),Math.max(1,(int)(h*cap)));
          });
-         a.runOnUiThread(()->{if(dialog.isShowing()){if(x==item)canvas.one=bitmap;else canvas.two=bitmap;canvas.invalidate();}});
+         a.runOnUiThread(()->{if(dialog.isShowing()){
+           sizes.put(x,"Original  "+original[0]+" × "+original[1]+"\nPreview  "+bitmap.getWidth()+" × "+bitmap.getHeight());
+           if(bitmap.getWidth()<original[0]||bitmap.getHeight()<original[1]){
+             hint.setVisibility(View.VISIBLE);hint.setOnClickListener(v->info(x));
+           }
+           if(x==item)canvas.one=bitmap;else canvas.two=bitmap;canvas.invalidate();}});
        }catch(Exception e){a.runOnUiThread(()->a.note("Cannot open image"));}
      }
    });

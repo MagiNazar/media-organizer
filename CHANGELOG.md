@@ -4,6 +4,8 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+- Mark reduced photo previews in the viewer. Info shows original and preview dimensions and explains why zooming can look soft.
+
 ## 0.4.0 alpha · 2026-12-28
 
 - Added Library, Discover, Review and Settings navigation. End opens staged review with file and category controls, confirmation and a final summary.
