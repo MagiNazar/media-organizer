@@ -1,0 +1,175 @@
+package app.nazar.media.preview;
+import android.app.*;
+import android.graphics.*;
+import android.media.*;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import java.util.*;
+import static app.nazar.media.preview.Main.*;
+
+final class Viewer {
+ final Main a;
+ Dialog dialog;
+ Item item,other;
+ LinearLayout root,controls,head;
+ VideoView video;
+ MediaPlayer player;
+ boolean muted,held,hidden,full;
+ float speed=1;
+ TextView time,rate,play;
+ SeekBar seek;
+ final Handler handler=new Handler(Looper.getMainLooper());
+ Viewer(Main a){this.a=a;}
+ void open(Item x,Item y){
+   item=x;other=y;
+   dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
+   a.preview=dialog;dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   root=a.box(false);root.setBackgroundColor(BG);root.setPadding(a.dp(10),a.dp(40),a.dp(10),a.dp(36));
+   head=a.box(true);root.addView(head);
+   TextView name=a.label(x.name,15,WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);a.flex(head,name);
+   head.addView(a.btn("Info",()->info(x)));head.addView(a.btn("Done",dialog::dismiss));
+   controls=a.box(false);
+   if(x.video)movie();else photo();
+   if(a.rounds==null&&y==null){
+     LinearLayout row=a.strip(controls);
+     if(a.left)row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+     String[] names={"Keep","Discard","Favorite","Later"};
+     for(int i:new int[]{0,2,3,1}){
+       int k=i;row.addView(a.btn(names[i],()->{if(a.decide(Collections.singletonList(x),k,"")){dialog.dismiss();a.refresh();}}));
+     }
+     row.addView(a.btn("Folder / more",()->{dialog.dismiss();a.choices(Collections.singletonList(x));}));
+     row.addView(a.btn("Undo",()->{a.undo();dialog.dismiss();a.refresh();}));
+   }
+   root.addView(controls);dialog.setContentView(root);
+   dialog.setOnDismissListener(d->{handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog)a.preview=null;});
+   dialog.show();
+ }
+ void info(Item x){
+   new AlertDialog.Builder(a).setTitle(x.name).setMessage(x.path+"\n"+x.width+" × "+x.height+" · "+Logic.size(x.bytes)+"\n"+new Date(x.time)+(a.locked(x)?"\nProtected":"")).setPositiveButton("OK",null).show();
+ }
+ void photo(){
+   CanvasView canvas=new CanvasView();a.flex(root,canvas);
+   if(other!=null){
+     LinearLayout row=a.box(true);controls.addView(row);
+     a.flex(row,a.btn("Side by side",()->{canvas.split=false;canvas.invalidate();}));
+     a.flex(row,a.btn("Reveal slider",()->{canvas.split=true;canvas.invalidate();}));
+     row.addView(a.btn("B info",()->info(other)));
+     SeekBar slider=new SeekBar(a);slider.setProgress(50);controls.addView(slider);
+     slider.setOnSeekBarChangeListener(new Change(){public void onProgressChanged(SeekBar b,int n,boolean user){canvas.split=true;canvas.divider=n/100f;canvas.invalidate();}});
+   }
+   a.thumbs.execute(()->{
+     for(Item x:new Item[]{item,other}){
+       if(x==null||!dialog.isShowing()&&a.preview!=dialog)return;
+       try{
+         Bitmap bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.getContentResolver(),x.uri),(d,info,src)->{
+           int w=info.getSize().getWidth(),h=info.getSize().getHeight();
+           double cap=Math.min(4096d/Math.max(w,h),Math.sqrt((other==null?12000000d:6000000d)/((double)w*h)));
+           if(cap<1)d.setTargetSize(Math.max(1,(int)(w*cap)),Math.max(1,(int)(h*cap)));
+         });
+         a.runOnUiThread(()->{if(dialog.isShowing()){if(x==item)canvas.one=bitmap;else canvas.two=bitmap;canvas.invalidate();}});
+       }catch(Exception e){a.runOnUiThread(()->a.note("Cannot open image"));}
+     }
+   });
+ }
+ class CanvasView extends View {
+   Bitmap one,two;float zoom=1,dx,dy,divider=.5f;boolean split,pinch;
+   Paint ink=new Paint(Paint.FILTER_BITMAP_FLAG);
+   ScaleGestureDetector scale;GestureDetector gestures;
+   CanvasView(){
+     super(a);ink.setColor(MINT);
+     scale=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+       public boolean onScale(ScaleGestureDetector d){pinch=true;zoom=Math.max(1,Math.min(12,zoom*d.getScaleFactor()));invalidate();return true;}
+     });
+     gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
+       public boolean onDown(MotionEvent e){return true;}
+       public boolean onDoubleTap(MotionEvent e){zoom=zoom==1?3:1;dx=dy=0;invalidate();return true;}
+       public boolean onScroll(MotionEvent e,MotionEvent f,float x,float y){
+         if(!scale.isInProgress()&&zoom>1){dx-=x;dy-=y;invalidate();}return true;
+       }
+       public boolean onFling(MotionEvent e,MotionEvent f,float x,float y){
+         if(e==null||pinch||zoom>1||other!=null||a.page!=0||Math.abs(x)<Math.abs(y)||Math.abs(e.getX()-f.getX())<a.dp(a.sensitivity))return false;
+         int i=a.shown.indexOf(item)+(x<0?1:-1);
+         if(i>=0&&i<a.shown.size()){dialog.dismiss();a.preview(a.shown.get(i));}return true;
+       }
+     });
+   }
+   public boolean onTouchEvent(MotionEvent e){
+     if(e.getAction()==0)pinch=false;
+     scale.onTouchEvent(e);gestures.onTouchEvent(e);return true;
+   }
+   void drawPhoto(Canvas c,Bitmap b,float x,float w){
+     if(b==null)return;
+     float h=getHeight(),s=Math.min(w/b.getWidth(),h/b.getHeight())*zoom;
+     float mx=Math.max(0,(s*b.getWidth()-w)/2),my=Math.max(0,(s*b.getHeight()-h)/2);
+     float l=x+(w-s*b.getWidth())/2+Math.max(-mx,Math.min(mx,dx));
+     float t=(h-s*b.getHeight())/2+Math.max(-my,Math.min(my,dy));
+     c.save();c.clipRect(x,0,x+w,h);c.drawBitmap(b,null,new RectF(l,t,l+s*b.getWidth(),t+s*b.getHeight()),ink);c.restore();
+   }
+   protected void onDraw(Canvas c){
+     float w=getWidth();
+     if(other==null)drawPhoto(c,one,0,w);
+     else if(!split){drawPhoto(c,one,0,w/2);drawPhoto(c,two,w/2,w/2);}
+     else{drawPhoto(c,one,0,w);c.save();c.clipRect(w*divider,0,w,getHeight());drawPhoto(c,two,0,w);c.restore();c.drawRect(w*divider-2,0,w*divider+2,getHeight(),ink);}
+   }
+ }
+ static class Change implements SeekBar.OnSeekBarChangeListener {
+   public void onProgressChanged(SeekBar b,int n,boolean u){}
+   public void onStartTrackingTouch(SeekBar b){}
+   public void onStopTrackingTouch(SeekBar b){}
+ }
+ final Runnable hide=()->{if(video.isPlaying())visible(false);};
+ void visible(boolean show){
+   hidden=!show;head.setVisibility(show&&!full?0:8);controls.setVisibility(show?0:8);
+   handler.removeCallbacks(hide);if(show)handler.postDelayed(hide,3800);
+ }
+ void toggle(){
+   if(player==null)return;
+   if(video.isPlaying())video.pause();else video.start();visible(true);
+ }
+ void speed(float value){
+   if(player==null)return;
+   boolean playing=video.isPlaying();
+   try{player.setPlaybackParams(player.getPlaybackParams().setSpeed(value));if(!playing)player.pause();rate.setText(value+"×");if(!held)speed=value;}
+   catch(Exception e){a.note("Unsupported playback speed");}
+   visible(true);
+ }
+ void jump(int delta){
+   if(player!=null)video.seekTo(Math.max(0,Math.min(video.getDuration(),video.getCurrentPosition()+delta)));visible(true);
+ }
+ String stamp(int ms){return String.format(Locale.US,"%d:%02d",ms/60000,ms/1000%60);}
+ void movie(){
+   video=new VideoView(a);FrameLayout area=new FrameLayout(a);area.setBackgroundColor(Color.BLACK);
+   area.addView(video,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));a.flex(root,area);
+   seek=new SeekBar(a);controls.addView(seek);time=a.label("",13,MUTE);controls.addView(time);
+   seek.setOnSeekBarChangeListener(new Change(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user&&player!=null){video.seekTo(n);visible(true);}}});
+   LinearLayout row=a.strip(controls);if(a.left)row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+   row.addView(a.btn("−10s",()->jump(-10000)));play=a.btn("Play",this::toggle);row.addView(play);row.addView(a.btn("+10s",()->jump(10000)));
+   rate=a.btn("1×",()->{
+     String[] speeds={"0.25","0.5","0.75","1","1.25","1.5","2","2.5","3"};
+     new AlertDialog.Builder(a).setItems(speeds,(d,i)->speed(Float.parseFloat(speeds[i]))).show();
+   });row.addView(rate);
+   row.addView(a.button("Mute",v->{if(player!=null){muted=!muted;float n=muted?0:1;player.setVolume(n,n);((TextView)v).setText(muted?"Unmute":"Mute");visible(true);}}));
+   row.addView(a.button("Full",v->{full=!full;((TextView)v).setText(full?"Exit full":"Full");root.setPadding(0,full?0:a.dp(40),0,full?0:a.dp(36));visible(!full);}));
+   GestureDetector taps=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
+     public boolean onDown(MotionEvent e){return true;}
+     public boolean onSingleTapConfirmed(MotionEvent e){if(hidden)visible(true);else toggle();return true;}
+     public boolean onDoubleTap(MotionEvent e){jump(e.getX()<area.getWidth()/2?-10000:10000);return true;}
+     public void onLongPress(MotionEvent e){if(video.isPlaying()){held=true;speed(2);}}
+   });
+   ScaleGestureDetector pinch=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
+     public boolean onScale(ScaleGestureDetector d){float s=Math.max(1,Math.min(4,video.getScaleX()*d.getScaleFactor()));video.setScaleX(s);video.setScaleY(s);return true;}
+   });
+   View touch=new View(a);area.addView(touch,-1,-1);
+   touch.setOnTouchListener((v,e)->{pinch.onTouchEvent(e);taps.onTouchEvent(e);if(held&&(e.getAction()==1||e.getAction()==3)){held=false;speed(speed);}return true;});
+   video.setOnErrorListener((m,w,e)->{player=null;a.note("Cannot play this video");visible(true);return true;});
+   video.setOnCompletionListener(m->visible(true));
+   video.setOnPreparedListener(m->{player=m;seek.setMax(video.getDuration());video.seekTo(1);});
+   video.setVideoURI(item.uri);
+   handler.post(new Runnable(){public void run(){
+     if(player!=null){int n=video.getCurrentPosition();if(!seek.isPressed())seek.setProgress(n);
+       time.setText(stamp(n)+" / "+stamp(video.getDuration()));play.setText(video.isPlaying()?"Pause":"Play");}
+     handler.postDelayed(this,300);
+   }});
+ }
+}
