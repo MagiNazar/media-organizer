@@ -34,6 +34,7 @@ final class Decisions<T> {
             && s.chars().noneMatch(c->c<32||"\\/:*?\"<>|".indexOf(c)>=0);
     }
     static boolean compatible(boolean video,String folder){
+        if(folder.contains("..")||!folder.endsWith("/")||folder.contains("\\"))return false;
         return folder.startsWith(video?"Movies/":"Pictures/")||folder.startsWith("DCIM/");
     }
 }

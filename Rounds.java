@@ -1,6 +1,5 @@
 package app.nazar.media.preview;
 import android.os.*;
-import android.app.AlertDialog;
 import android.view.*;
 import android.widget.*;
 import android.graphics.*;
@@ -103,10 +102,10 @@ class Rounds {
  void start(int m,String name){
    mode=m;title=name;initial.addAll(a.chosen);leader=0;errors=0;
    LocalDate now=LocalDate.now();
-   for(Item x:a.all){
+   for(Item x:m==12?a.shown:a.all){
      if(initial.contains(x.uri)||m==14&&x.video)continue;
      if(m!=4&&m!=11&&m!=13&&(a.locked(x)||a.plan.kind(x)>=0))continue;
-     if(m==12&&!a.shown.contains(x))continue;
+     if((m==4||m==13)&&a.plan.kind(x)>=0&&!a.plan.protectedItem(x))continue;
      if(m==13&&x.video||m==0&&!x.video||m==2&&!match(3,x.video,x.path+x.name))continue;
      if(m>=6&&m<=11&&x.time<=0||m==6&&!anniversary(date(x),now)||(m==10||m==11)&&x.video)continue;
      deck.add(x);
@@ -306,14 +305,19 @@ class Rounds {
    else {
      List<Item> targets=mode==13&&d==0?Arrays.asList(current(),originals.get(moves.size())):Collections.singletonList(current());
      int action=mode==14?(paths[d]==null?3:4):d;
-     if(!a.decide(targets,action,mode==14&&paths[d]!=null?paths[d]:""))return;
+     if(action==0){
+       targets=new ArrayList<>(targets);
+       targets.removeIf(x->a.plan.kind(x)==2);
+     }
+     if(targets.isEmpty())a.plan.change(targets,0,"");
+     else if(!a.decide(targets,action,mode==14&&paths[d]!=null?paths[d]:""))return;
    }
    if(haptics)panel.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
    if(sound)panel.playSoundEffect(SoundEffectConstants.CLICK);
    moves.add(d);draw();
  }
  void undo(){
-   if(moves.isEmpty())return;
+   if(moves.isEmpty()||mode!=11&&a.plan.history.isEmpty())return;
    int d=moves.remove(moves.size()-1);
    if(mode==11){leader=moves.lastIndexOf(1)+1;}
    else a.undo();

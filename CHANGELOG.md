@@ -4,6 +4,15 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.4.0 alpha · 2026-12-28
+
+- Added Library, Discover, Review and Settings navigation. End opens staged review with file and category controls, confirmation and a final summary.
+- Replaced the + shortcut with multi-selection and explicit actions. Added folder filtering, grid and list views, four themes and adjustable controls.
+- Added session protection, optional saved Keep IDs, Android favorites and configurable on-device preferences. Strict mode remains the default. No new media or network permissions.
+- Added First Steps with sample illustrations and Sort It Out with custom photo destinations. Folder moves and copies support new subfolders, pins, recent destinations and conflict skipping.
+- Added photo zoom, synchronized comparison, a reveal slider and video seeking, playback speeds, mute, zoom and fullscreen controls.
+- Added a separate trial build workflow. Device validation is pending.
+
 ## 0.3.0 alpha · 2026-12-28
 
 - Added Lookalikes for side-by-side review of visually similar photos, even across folders. Tap to enlarge, swap A and B, keep both or queue B for review.

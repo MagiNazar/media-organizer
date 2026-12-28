@@ -1,6 +1,6 @@
 # Media Organizer
 
-**Android alpha · 0.3.0 · Working title**  
+**Android alpha · 0.4.0 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
 Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **Heavy Hitters** for your ten largest videos, or **On This Day** for photos and videos from past years. Keeping everything still counts as a completed review.
@@ -15,21 +15,38 @@ Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **He
 
 Lookalikes scans accessible, unqueued photos newest first. It compares small 8 × 8 thumbnail summaries against up to 4,096 recent unmatched samples and stops at 30 separate pairs. It skips very low contrast images. Crops, rotation and large changes in framing can hide a match. Similar layouts can also produce false matches. Check important details before queuing anything.
 
-## Review without rushing
+## First session
 
-Swipe right to keep, left to queue, up to star or down to revisit. Use Undo to change a decision. The review screen lists every queued item before Android asks for Trash approval. Queued bytes estimate potential savings. Files in Trash can still occupy storage.
+Start **First Steps** before granting access. The tutorial uses illustrated sample cards and simulates decisions. Give the app access to a few disposable copies for real device tests.
 
-## Privacy
+- **Library** — Tap a photo to zoom, swipe to browse, or hold a tile to select several files. Open Actions to choose a destination, protect an item or queue it for disposal. A selection by itself never requests Trash.
+- **Discover** — In ordinary rounds, swipe right for Keep, left for Discard, up for Favorite and down for Later. In Sort It Out, assign destinations or Later to all four directions before sorting photos.
+- **Review** — Tap End or Review, expand categories, edit individual decisions or uncheck changes. Confirm only the choices you want. Unchecked items drop out at the end. Android can request separate approvals. Canceling one category does not reverse other approved actions.
+- **Settings** — Choose system, light, dark or AMOLED colors, list or grid, thumbnail size, swipe sensitivity, handedness, haptics and quest sounds.
 
-The app reads permitted photos and videos from primary shared storage. It has no internet permission, account, analytics or persistent media index. The comparison data stays in memory during a scan. Stars and deferred items clear when you leave the round summary. The queue clears on End or when Android stops the activity. Android manages its own permission records, thumbnail caches and approved Trash changes.
+## Playback and comparison
+
+Tap to play or pause. Double-tap the left or right half to skip ten seconds. Hold during playback for temporary 2× speed. The control strip scrolls to reveal mute and fullscreen. Playback speed support varies by codec and device. Rotate the device for landscape.
+
+For two photos, try **Zoom together** or drag the reveal slider. The viewer caps large decodes at 4,096 pixels per side and 12 megapixels for single images or 6 megapixels per photo in comparisons. Check originals separately for fine details.
+
+## Privacy and changes
+
+Strict mode is the default. The app has no internet permission, account, telemetry or persistent thumbnail index. Local memory is optional. The three settings independently save confirmed Keep IDs, controls and appearance, or pinned and recent folder paths in private app preferences. Switching them off clears those saved values. Android manages its permission records, media index and caches.
+
+Pending choices live in memory until you finish or Android stops the activity outside of approved operations. One choice per file is supported. Clear a pending protection before discarding. Protected files can appear in comparisons. Existing Android favorites are protected and must be unfavorited separately in a compatible gallery. Approved favorites use Android’s media flag. Gallery providers may differ.
+
+Moves and copies target compatible folders on primary shared storage under Pictures, Movies or DCIM. A new subfolder is requested when the first file is placed there. Known name conflicts are skipped. Limited access can hide existing files, and the provider may rename or reject conflicts. Review results in your gallery. Trash may still occupy storage. Forgetting decisions never reverses gallery changes.
 
 ## Build and test
 
-On Windows, install Python 3, a JDK with javac, jar, java and keytool on PATH, and Android SDK platform 35 with Build Tools 35.0.0. Set ANDROID_HOME to the SDK folder.
+The [Android preview workflow](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml) targets a separate Media Organizer Trial package. Successful runs publish a temporary APK artifact for 14 days. Each run generates a fresh key, so you may need to remove an earlier **Trial** before installing another. The regular app can stay installed. Both apps can modify the same media with permission.
+
+For the regular app on Windows, install Python 3, a JDK with javac, jar, java and keytool on PATH, and Android SDK platform 35 with Build Tools 35.0.0. Set ANDROID_HOME to the SDK folder.
 
 ```powershell
 python build.py
-javac -d build/test Logic.java Similarity.java Test.java
+javac -d build/test Logic.java Decisions.java Similarity.java Test.java
 java -ea -cp build/test app.nazar.media.preview.Test
 ```
 

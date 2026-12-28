@@ -48,7 +48,7 @@ public class Main extends Activity {
    loaded=false;busy=false;folder="";filter=0;frame.removeAllViews();list=null;
    restore();
  }
- protected void onStop(){if(!external)reset();super.onStop();}
+ protected void onStop(){if(!external){reset();nav.setVisibility(View.VISIBLE);nav.setEnabled(true);}super.onStop();}
   int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
  GradientDrawable bg(int color){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(14));return g;}
  LinearLayout box(boolean horiz){
@@ -165,7 +165,7 @@ public class Main extends Activity {
    WHITE=light?0xff142628:0xfff3f8fa;MUTE=light?0xff42595e:0xffaec3ca;
    MINT=light?0xff006750:0xff86ead0;CARD=light?0xffddeee9:theme==3?0xff121212:0xff1c3038;
    shell.setBackgroundColor(BG);
-   getWindow().getInsetsController().setSystemBarsAppearance(light?24:0,24);
+   if(getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(light?24:0,24);
  }
  public void onConfigurationChanged(android.content.res.Configuration config){
    super.onConfigurationChanged(config);if(theme==0&&rounds==null&&review==null&&preview==null){colors();if(page==3)options();else library();}
@@ -187,10 +187,11 @@ public class Main extends Activity {
    page=i;nav.removeAllViews();String[] t={"Library","Discover","Review","Settings"};
    for(int k=0;k<4;k++){int j=k;TextView b=btn(t[j],()->navigate(j));b.setTextSize(13);b.setPadding(0,0,0,0);if(j==i)b.setBackground(bg(CARD));flex(nav,b);}
  }
- void discover(){navigate(1);}
+
  void end(){navigate(2);}
  public void onBackPressed(){
    if(external)return;
+   if(review!=null&&review.finished){review.quit();return;}
    if(rounds!=null){rounds.back();return;}
    if(page!=0||!selected.isEmpty()){navigate(0);return;}
    end();
@@ -222,6 +223,7 @@ public class Main extends Activity {
  boolean decide(Collection<Item> items,int kind,String path){
    if(items.isEmpty())return false;
    for(Item x:items){
+     if(plan.protectedItem(x)&&kind>=0&&kind!=plan.kind(x)&&kind!=STAR){note("Clear the previous protection decision before replacing it.");return false;}
      if(kind==TRASH&&locked(x)){note("Remove protection first. Gallery favorites stay protected.");return false;}
      if(kind==STAR&&x.favorite){note("Already a gallery favorite");return false;}
    }

@@ -60,7 +60,7 @@ final class Viewer {
    }
    a.thumbs.execute(()->{
      for(Item x:new Item[]{item,other}){
-       if(x==null||!dialog.isShowing()&&a.preview!=dialog)return;
+       if(x==null)return;
        try{
          Bitmap bitmap=ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.getContentResolver(),x.uri),(d,info,src)->{
            int w=info.getSize().getWidth(),h=info.getSize().getHeight();

@@ -1,7 +1,7 @@
 name: Android preview
 on:
   push:
-    branches: [main, preview-04]
+    branches: [main]
   workflow_dispatch:
 permissions:
   contents: read
@@ -22,7 +22,7 @@ jobs:
       - name: Prepare independent test package
         shell: pwsh
         run: |
-          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          & "$env:ANDROID_HOME\cmdline-tools\latest\bin\sdkmanager.bat" "platforms;android-35" "build-tools;35.0.0"
           if ($LASTEXITCODE) { exit 1 }
           (Get-Content AndroidManifest.xml -Raw).Replace('package="app.nazar.media.preview"','package="app.nazar.media.trial"').Replace('android:name=".Main"','android:name="app.nazar.media.preview.Main"').Replace('android:label="Media Organizer"','android:label="Media Organizer Trial"') | Set-Content AndroidManifest.xml
       - name: Build and verify

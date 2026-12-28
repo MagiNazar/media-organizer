@@ -41,6 +41,28 @@ class Test {
  assert "original".equals(matcher.offer("edit",lighter));
  assert matcher.offer("new",picture)==null;
  assert "new".equals(matcher.offer("copy",picture));
+ Decisions<Integer> state=new Decisions<>();
+ java.util.List<Integer> batch=java.util.Arrays.asList(4,8);
+ state.change(batch,Decisions.KEEP,"");
+ assert state.protectedItem(4)&&state.protectedItem(8);
+ state.change(java.util.Collections.singleton(8),Decisions.MOVE,"DCIM/Trips/");
+ assert !state.protectedItem(8)&&state.protectedItem(4);
+ state.undo();
+ assert state.protectedItem(8);
+ state.change(batch,Decisions.STAR,"");
+ assert state.protectedItem(4)&&state.kind(8)==Decisions.STAR;
+ state.change(batch,-1,"");
+ assert state.entries.isEmpty();
+ state.undo();assert state.kind(4)==Decisions.STAR;
+ state.clear();state.undo();assert state.entries.isEmpty();
+ for(String bad:new String[]{"","..","../Pictures","DCIM/test"," hidden","A:B","a.","a\\b"})
+   assert !Decisions.validFolder(bad);
+ assert Decisions.validFolder("Trips 2026");
+ assert Decisions.compatible(true,"DCIM/Trips/");
+ assert Decisions.compatible(false,"Pictures/");
+ assert !Decisions.compatible(true,"Pictures/");
+ assert !Decisions.compatible(false,"Movies/");
+ assert !Decisions.compatible(false,"Pictures/../secret/");
  System.out.println("Passed");
  }
  static java.io.InputStream stream(byte[] bytes){return new java.io.ByteArrayInputStream(bytes);

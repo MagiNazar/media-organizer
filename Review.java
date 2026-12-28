@@ -14,6 +14,7 @@ final class Review {
  final Set<Item> skipped=new HashSet<>();
  final ArrayList<Item> batch=new ArrayList<>();
  final ArrayDeque<Item> todo=new ArrayDeque<>();
+ boolean finished;
  int group=-1,applied,failed;
  Review(Main a){this.a=a;}
  void show(){
@@ -48,7 +49,7 @@ final class Review {
  }
  boolean included(Item x){return !skipped.contains(x)&&!omitted.contains(a.plan.kind(x));}
  void confirm(){
-   int[] totals=new int[6];Set<String> targets=new HashSet<>();
+   todo.clear();int[] totals=new int[6];Set<String> targets=new HashSet<>();
    for(Item x:a.all)targets.add((x.path+x.name).toLowerCase(Locale.ROOT));
    int conflicts=0;
    for(int k:new int[]{KEEP,LATER,STAR,COPY,MOVE,TRASH})for(Item x:a.plan.entries.keySet())if(a.plan.kind(x)==k&&included(x)){
@@ -69,12 +70,12 @@ final class Review {
     .setOnDismissListener(d->{if(!a.external)todo.clear();}).show();
  }
  void next(){
-   while(!todo.isEmpty()&&a.plan.kind(todo.peek())<=LATER&&(a.plan.kind(todo.peek())==KEEP||a.plan.kind(todo.peek())==LATER)){
+   while(!todo.isEmpty()&&(a.plan.kind(todo.peek())==KEEP||a.plan.kind(todo.peek())==LATER)){
      Item x=todo.remove();if(a.plan.kind(x)==KEEP&&a.remember)a.keeps.add(x.key);applied++;
    }
    a.persist();
    if(todo.isEmpty()){
-     a.external=false;LinearLayout done=a.box(false);a.show(done);
+     finished=true;a.external=false;a.plan.clear();a.chosen.clear();a.all.clear();a.shown.clear();batch.clear();skipped.clear();LinearLayout done=a.box(false);a.show(done);
      done.addView(a.label("Session complete",26,WHITE));
      done.addView(a.label(applied+" confirmed  ·  "+failed+" skipped, canceled or failed",16,MUTE));
      done.addView(a.label("Check your gallery before emptying Trash. Session-only choices clear on exit.",14,MUTE));
