@@ -1,0 +1,335 @@
+package app.nazar.media.preview;
+import android.os.*;
+import android.view.*;
+import android.widget.*;
+import android.graphics.*;
+import android.net.Uri;
+import android.app.*;
+import java.time.*;
+import java.time.format.*;
+import java.util.*;
+import java.util.concurrent.Future;
+import java.io.*;
+import static app.nazar.media.preview.Main.*;
+import static app.nazar.media.preview.Logic.*;
+
+class Rounds {
+ final Main a;
+ final Handler timer=new Handler(Looper.getMainLooper());
+ final ArrayList<Item> deck=new ArrayList<>();
+ final ArrayList<Integer> moves=new ArrayList<>();
+ final HashSet<Uri> initial=new HashSet<>();
+ final String[] names={"Keep","Queue","Star","Later"};
+ LinearLayout panel;
+ TextView clock;
+ ProgressBar meter;
+ String title;
+ int mode=-1,leader,errors;
+ long deadline;
+ boolean summary,sound=false,haptics=true;
+ Future<?> job;
+ int dp(int v){return a.dp(v);}
+ Rounds(Main a){this.a=a;}
+ TextView text(String s,int sp,int color){
+   TextView t=a.label(s,sp,color);t.setPadding(0,dp(4),0,dp(4));return t;
+ }
+ TextView btn(String s,Runnable r){
+   TextView t=a.button(s,v->r.run());t.setSoundEffectsEnabled(false);return t;
+ }
+ void stop(){if(pending!=null){pending.cancel();pending=null;}timer.removeCallbacksAndMessages(null);if(job!=null)job.cancel(true);job=null;}
+ void close(){stop();a.rounds=null;}
+ void exit(boolean review){
+   close();a.reviewing=review&&!a.chosen.isEmpty();a.show(a.home);a.render();a.list.setSelection(0);
+ }
+ void back(){
+   if(mode<0)exit(false);
+   else if(summary||job!=null||moves.isEmpty())menu();
+   else finish();
+ }
+ void base(String name){
+   panel=a.box(false);LinearLayout top=a.box(true);
+   top.addView(btn("‹  Back",this::back));a.flex(top,text(name,18,WHITE));
+   top.addView(btn("End",()->{a.reset();a.finishAndRemoveTask();}));
+   panel.addView(top);a.show(panel);
+ }
+ LinearLayout scroll(){
+   ScrollView sc=new ScrollView(a);LinearLayout l=a.box(false);sc.addView(l);a.flex(panel,sc);return l;
+ }
+ void option(LinearLayout l,String name,String info,int id){
+   TextView v=btn(name+"  ·  "+info,()->start(id,name));
+   v.setGravity(Gravity.CENTER_VERTICAL);v.setBackground(a.bg(CARD));v.setPadding(dp(14),dp(10),dp(10),dp(10));
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);l.addView(v,p);
+ }
+ void menu(){
+   stop();mode=-1;summary=false;deck.clear();moves.clear();initial.clear();originals.clear();deadline=0;
+   base("Pick a quest");LinearLayout l=scroll();
+   l.addView(text("Every review counts. Nothing is removed here.",15,MUTE));
+   l.addView(text("QUICK START",12,MINT));
+   option(l,"Heavy Hitters","10 largest videos",0);
+   option(l,"Quick Draw","2 minutes, shuffled",1);
+   option(l,"Screenshot Cemetery","100 screenshots",2);
+   option(l,"The Purge","Review 1 GB",3);
+   option(l,"Lookalikes","Compare similar photos",13);
+   option(l,"Déjà Vu","Find exact copies",4);
+   l.addView(text("DISCOVER",12,MINT));
+   option(l,"Memory Roulette","20 surprises",5);
+   option(l,"On This Day","Past years",6);
+   option(l,"Time Traveler","A random month",7);
+   option(l,"Blast from the Past","50 oldest files",8);
+   option(l,"Buried Treasures","A shuffle from the oldest quarter",9);
+   option(l,"Then & Now","Oldest and newest photos",10);
+   option(l,"Best of the Bunch","Pick a winner from a photo burst",11);
+   option(l,"Swipe review","Current library filter",12);
+   Switch h=new Switch(a);h.setText("Haptic feedback");h.setChecked(haptics);h.setOnCheckedChangeListener((v,b)->haptics=b);
+   Switch s=new Switch(a);s.setText("System click sounds");s.setChecked(sound);s.setOnCheckedChangeListener((v,b)->sound=b);
+   h.setMinHeight(dp(48));s.setMinHeight(dp(48));l.addView(h);l.addView(s);
+   l.addView(text("Stars and Later last through the round summary. The queue lasts until you leave the app or tap End. No score is saved.",14,MUTE));
+   if(!a.chosen.isEmpty())panel.addView(btn("Review queue  ·  "+a.chosen.size(),()->exit(true)));
+ }
+ LocalDate date(Item x){return Instant.ofEpochMilli(x.time).atZone(ZoneId.systemDefault()).toLocalDate();}
+ String stamp(Item x){return x.time>0?date(x).format(DateTimeFormatter.ofPattern("MMM d, yyyy")):"Undated";}
+ void limit(int n){if(deck.size()>n)deck.subList(n,deck.size()).clear();}
+ void start(int m,String name){
+   mode=m;title=name;initial.addAll(a.chosen);leader=0;errors=0;
+   LocalDate now=LocalDate.now();
+   for(Item x:a.all){
+     if(initial.contains(x.uri))continue;
+     if(m==13&&x.video||m==0&&!x.video||m==2&&!match(3,x.video,x.path+x.name)||m==12&&!match(a.filter,x.video,x.path+x.name))continue;
+     if(m>=6&&m<=11&&x.time<=0||m==6&&!anniversary(date(x),now)||(m==10||m==11)&&x.video)continue;
+     deck.add(x);
+   }
+   if(m>=8&&m<=11)deck.sort((x,y)->Long.compare(x.time,y.time));
+   switch(m){
+     case 0:limit(10);break;
+     case 1:Collections.shuffle(deck);deadline=SystemClock.elapsedRealtime()+120000;break;
+     case 2:limit(100);break;
+     case 3:long sum=0;int count=0;for(Item x:deck){sum+=x.bytes;count++;if(sum>=1000000000L)break;}limit(count);break;
+     case 4:duplicates();return;
+     case 5:Collections.shuffle(deck);limit(20);break;
+     case 7:if(!deck.isEmpty()){
+       YearMonth month=YearMonth.from(date(deck.get(new Random().nextInt(deck.size()))));
+       deck.removeIf(x->!month.equals(YearMonth.from(date(x))));title=month.format(DateTimeFormatter.ofPattern("MMMM yyyy"));
+     }break;
+     case 8:limit(50);break;
+     case 9:limit((deck.size()+3)/4);Collections.shuffle(deck);limit(20);break;
+     case 10:if(deck.size()>1)deck.subList(1,deck.size()-1).clear();else deck.clear();break;
+     case 11:burst();break;
+     case 13:similar();return;
+   }
+   begin();
+ }
+ CancellationSignal pending;
+ void similar(){
+   base(title);
+   TextView msg=text("Looking for similar photos on this device…",16,MUTE);
+   panel.addView(msg);
+   panel.addView(text("Up to 30 pairs, newest first. No photos leave your phone.",14,MUTE));
+   panel.addView(btn("Cancel",this::menu));
+   ArrayList<Item> input=new ArrayList<>(deck);deck.clear();
+   CancellationSignal signal=pending=new CancellationSignal();
+   job=a.worker.submit(()->{
+     input.sort((x,y)->Long.compare(y.time,x.time));
+     Similarity<Item> matcher=new Similarity<>();
+     ArrayList<Item> first=new ArrayList<>(),second=new ArrayList<>();
+     int checked=0,failed=0;
+     for(Item x:input){
+       if(signal.isCanceled())return;
+       try{
+         Bitmap thumb=a.getContentResolver().loadThumbnail(x.uri,new android.util.Size(128,128),signal);
+         if(thumb.getConfig()==Bitmap.Config.HARDWARE)thumb=thumb.copy(Bitmap.Config.ARGB_8888,false);
+         Bitmap tiny=Bitmap.createScaledBitmap(thumb,64,64,true);
+         for(int side=32;side>=8;side/=2)tiny=Bitmap.createScaledBitmap(tiny,side,side,true);
+         int[] pixels=new int[64];
+         tiny.getPixels(pixels,0,8,0,0,8,8);
+         Item y=matcher.offer(x,pixels);
+         if(y!=null){first.add(y);second.add(x);}
+       }catch(Exception e){if(signal.isCanceled())return;failed++;}
+       checked++;
+       if(first.size()>=30)break;
+       if(checked%20==0){
+         String progress=checked+" / "+input.size()+" photos   ·   "+first.size()+" pairs";
+         a.runOnUiThread(()->{if(!signal.isCanceled())msg.setText(progress);});
+       }
+     }
+     int missed=failed;
+     a.runOnUiThread(()->{
+       if(signal.isCanceled()||a.rounds!=this)return;
+       pending=null;job=null;
+       if(missed>0)a.note(missed+" photos could not be read");
+       originals.addAll(first);deck.addAll(second);begin();
+     });
+   });
+ }
+ void swapPair(){
+   int i=moves.size();
+   Item old=originals.set(i,deck.get(i));deck.set(i,old);draw();
+ }
+ void burst(){
+   ArrayList<ArrayList<Item>> groups=new ArrayList<>();
+   ArrayList<Item> g=new ArrayList<>();
+   for(Item x:deck){
+     if(g.isEmpty()||!g.get(0).path.equals(x.path)||x.time-g.get(0).time>30000||g.size()==20){
+       g=new ArrayList<>();g.add(x);
+     }else{g.add(x);if(g.size()==2)groups.add(g);}
+   }
+   deck.clear();if(!groups.isEmpty())deck.addAll(groups.get(new Random().nextInt(groups.size())));
+ }
+ void begin(){
+   if(deck.isEmpty()){
+     base(title);panel.addView(text(mode==13?"No similar pairs found among accessible, unqueued photos.":mode==4?"No exact copies found."+(errors>0?" Some files could not be read.":""):mode==11?"No photos from the same folder within 30 seconds.":"No matching unqueued media. Try another quest or check access.",18,WHITE));
+     panel.addView(btn("Other quests",this::menu));return;
+   }
+   draw();if(deadline>0)tick();
+ }
+ void tick(){
+   if(summary||mode!=1||a.rounds!=this)return;
+   long left=(deadline-SystemClock.elapsedRealtime()+999)/1000;
+   if(left<=0){finish();return;}
+   clock.setText(String.format(Locale.US,"%d:%02d left   ·   %d reviewed",left/60,left%60,moves.size()));
+   timer.postDelayed(this::tick,250);
+ }
+ ArrayList<Item> originals=new ArrayList<>();
+ void duplicates(){
+   originals.clear();base(title);TextView msg=text("Comparing same-size files on this phone…",16,MUTE);panel.addView(msg);
+   panel.addView(btn("Cancel",this::menu));
+   ArrayList<Item> input=new ArrayList<>(deck);deck.clear();
+   job=a.worker.submit(()->{
+     Map<Long,List<Item>> bySize=new LinkedHashMap<>();
+     for(Item x:input)if(x.bytes>0)bySize.computeIfAbsent(x.bytes,k->new ArrayList<>()).add(x);
+     ArrayList<Item> copies=new ArrayList<>(),refs=new ArrayList<>();
+     int failed=0;
+     outer:for(List<Item> bucket:bySize.values()){
+       if(Thread.currentThread().isInterrupted())return;
+       if(bucket.size()<2)continue;
+       ArrayList<Item> unique=new ArrayList<>();
+       for(Item x:bucket){
+         boolean found=false;
+         for(Item y:unique){
+           if(Thread.currentThread().isInterrupted())return;
+           try(InputStream p=a.getContentResolver().openInputStream(x.uri);InputStream q=a.getContentResolver().openInputStream(y.uri)){
+             if(p!=null&&q!=null&&same(p,q,x.bytes)){copies.add(x);refs.add(y);found=true;break;}
+           }catch(Exception e){failed++;break;}
+         }
+         if(!found)unique.add(x);
+         if(copies.size()==20)break outer;
+       }
+     }
+     final int skipped=failed;
+     a.runOnUiThread(()->{if(a.rounds==this&&panel.indexOfChild(msg)>=0&&mode==4){job=null;errors=skipped;deck.addAll(copies);originals.addAll(refs);begin();}});
+   });
+ }
+ int goal(){return mode==11?deck.size()-1:deck.size();}
+ Item current(){return deck.get(moves.size()+(mode==11?1:0));}
+ LinearLayout card(Item x,String heading){
+   LinearLayout l=a.box(false);l.setBackground(a.bg(CARD));l.setPadding(dp(7),dp(6),dp(7),dp(6));
+   l.addView(text(heading,13,MINT));
+   ImageView img=new ImageView(a);img.setContentDescription(x.name);a.flex(l,img);a.image(x,img,900);
+   TextView name=text(x.name,14,WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);l.addView(name);
+   TextView path=text(x.path,12,MUTE);path.setSingleLine();path.setEllipsize(android.text.TextUtils.TruncateAt.START);l.addView(path);
+   l.addView(text(stamp(x)+"  ·  "+size(x.bytes),12,MUTE));
+   l.setOnClickListener(v->a.preview(x));l.setSoundEffectsEnabled(sound);return l;
+ }
+ void draw(){
+   if(moves.size()>=goal()){finish();return;}
+   summary=false;base(title);int n=moves.size();
+   clock=text((n+1)+" / "+goal()+"   ·   "+a.chosen.size()+" queued",14,MUTE);panel.addView(clock);
+   meter=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);meter.setMax(goal());
+   meter.setProgressTintList(android.content.res.ColorStateList.valueOf(MINT));meter.setProgress(Math.max(0,n-1));meter.setProgress(n,true);panel.addView(meter,-1,dp(10));
+   Item x=current();
+   if(mode==11||mode==4||mode==10||mode==13){
+     boolean contest=mode==11;
+     Item ref=contest?deck.get(leader):(mode==4||mode==13)?originals.get(n):deck.get(1-n);
+     LinearLayout pair=a.box(true);a.flex(panel,pair);
+     LinearLayout left=card(ref,contest?"A   ·   Leading":mode==4?"A   ·   Keep":"A   ·   Compare");
+     LinearLayout right=card(x,contest?"B   ·   Challenger":"B   ·   Review");
+     pair.addView(left,new LinearLayout.LayoutParams(0,-1,1));pair.addView(new View(a),dp(6),1);pair.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+     if(mode==13)panel.addView(btn("Possible match · Review B · Swap A and B",this::swapPair));
+     else panel.addView(text(contest?"Choose a favorite. Both files stay.":mode==4?"Byte match. Only B can be queued here.":"Decide on B. Tap either photo to enlarge.",13,MUTE));
+   }else{
+     LinearLayout tile=card(x,x.video?String.format(Locale.US,"▶  %d:%02d    ·    Tap to play",x.seconds/60,x.seconds%60):"PHOTO    ·    Tap to enlarge");
+     a.flex(panel,tile);swipe(tile);
+     panel.addView(text("← Queue    ↑ Star    ↓ Later    Keep →",14,MUTE));
+   }
+   LinearLayout buttons=a.box(true);panel.addView(buttons);
+   if(mode==11){a.flex(buttons,btn("Choose A",()->move(0)));a.flex(buttons,btn("Choose B",()->move(1)));}
+   else if(mode==13){
+     a.flex(buttons,btn("Keep both",()->move(0)));
+     a.flex(buttons,btn("Queue B",()->move(1)));
+   }else for(int i:new int[]{1,3,2,0}){
+     int k=i;TextView t=btn(names[k],()->move(k));t.setTextColor(k==1?0xffffb099:MINT);t.setBackground(a.bg(CARD));a.flex(buttons,t);
+   }
+   LinearLayout foot=a.box(true);panel.addView(foot);
+   TextView undo=btn("↶  Undo",this::undo);undo.setEnabled(n>0);undo.setAlpha(n>0?1:.4f);a.flex(foot,undo);
+   a.flex(foot,btn("Finish round",this::finish));
+ }
+ void swipe(LinearLayout tile){
+   tile.setOnTouchListener(new View.OnTouchListener(){
+     float x,y;
+     public boolean onTouch(View v,MotionEvent e){
+       float dx=e.getRawX()-x,dy=e.getRawY()-y;int dir=gesture(dx,dy,dp(68));
+       switch(e.getActionMasked()){
+         case MotionEvent.ACTION_DOWN:x=e.getRawX();y=e.getRawY();return true;
+         case MotionEvent.ACTION_MOVE:
+           v.setTranslationX(dx*.52f);v.setTranslationY(dy*.32f);v.setRotation(dx/dp(35));
+           if(mode!=1)clock.setText(dir<0?(moves.size()+1)+" / "+goal():"Release to "+names[dir].toLowerCase(Locale.ROOT));
+           return true;
+         case MotionEvent.ACTION_UP:
+           if(dir>=0&&!summary){v.setTranslationX(0);v.setTranslationY(0);v.setRotation(0);move(dir);return true;}
+           if(Math.hypot(dx,dy)<dp(10))v.performClick();
+         case MotionEvent.ACTION_CANCEL:v.animate().translationX(0).translationY(0).rotation(0).setDuration(140);return true;
+       }return true;
+     }
+   });
+ }
+ void move(int d){
+   if(summary||moves.size()>=goal())return;
+   if(mode==11){if(d==1)leader=moves.size()+1;}
+   else if(d==1){
+     if(a.chosen.size()>=100){a.note("Queue full. Review your 100 files first.");return;}
+     a.chosen.add(current().uri);
+   }
+   if(haptics)panel.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
+   if(sound)panel.playSoundEffect(SoundEffectConstants.CLICK);
+   moves.add(d);draw();
+ }
+ void undo(){
+   if(moves.isEmpty())return;
+   int d=moves.remove(moves.size()-1);
+   if(mode==11){leader=moves.lastIndexOf(1)+1;}
+   else if(d==1)a.chosen.remove(current().uri);
+   draw();
+ }
+ void finish(){
+   if(summary)return;
+   stop();summary=true;base("Round summary");
+   LinearLayout l=scroll();int n=moves.size();long volume=0,queued=0;int[] counts=new int[4];
+   for(int i=0;i<n;i++){
+     Item x=deck.get(i);volume+=x.bytes;if(mode==13)volume+=originals.get(i).bytes;int d=moves.get(i);counts[d]++;if(d==1)queued+=x.bytes;
+   }
+   TextView big=text(mode==11?n+" matchups":mode==13?n+" pairs reviewed":n+" reviewed",30,MINT);l.addView(big);
+   big.setAlpha(0);big.setTranslationY(dp(10));big.animate().alpha(1).translationY(0).setDuration(350);
+   if(n>0&&haptics)panel.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+   if(mode==11){
+     l.addView(text(n==goal()?"Your winner  ·  Both sides kept":"Current leader  ·  All files kept",16,WHITE));
+     l.addView(card(deck.get(leader),"★  Session pick"),-1,dp(300));
+   }else{
+     l.addView(text(size(volume)+" reviewed   ·   "+size(queued)+" queued",16,WHITE));
+     ProgressBar bar=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);bar.setMax(1000);l.addView(bar,-1,dp(18));
+     bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffba9d));
+     int ratio=(int)(1000.0*queued/Math.max(1,volume));bar.post(()->bar.setProgress(ratio,true));
+     l.addView(text(counts[0]+" kept   ·   "+counts[2]+" starred   ·   "+counts[3]+" later",15,MUTE));
+     l.addView(text("Nothing deleted. Queue totals are estimates. Stars and Later clear when you leave this round.",14,MUTE));
+     for(int k:new int[]{2,3})if(counts[k]>0){
+       l.addView(text(k==2?"★  Starred":"Later",18,MINT));
+       for(int i=0;i<n;i++)if(moves.get(i)==k){Item x=deck.get(i);l.addView(btn(x.name,()->a.preview(x)));}
+     }
+   }
+   if(n>0&&mode!=1)l.addView(btn("Undo last decision",this::undo));
+   if(!a.chosen.isEmpty()){
+     TextView review=btn("Review full queue  ·  "+a.chosen.size(),()->exit(true));review.setBackground(a.bg(MINT));review.setTextColor(BG);panel.addView(review);
+   }
+   panel.addView(btn("More quests",this::menu));
+ }
+}
+
+
