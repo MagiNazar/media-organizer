@@ -1,5 +1,6 @@
 package app.nazar.media.preview;
 import android.os.*;
+import android.app.AlertDialog;
 import android.view.*;
 import android.widget.*;
 import android.graphics.*;
@@ -19,7 +20,7 @@ class Rounds {
  final ArrayList<Item> deck=new ArrayList<>();
  final ArrayList<Integer> moves=new ArrayList<>();
  final HashSet<Uri> initial=new HashSet<>();
- final String[] names={"Keep","Queue","Star","Later"};
+ final String[] names={"Keep","Discard","Favorite","Later"};
  LinearLayout panel;
  TextView clock;
  ProgressBar meter;
@@ -29,7 +30,7 @@ class Rounds {
  boolean summary,sound=false,haptics=true;
  Future<?> job;
  int dp(int v){return a.dp(v);}
- Rounds(Main a){this.a=a;}
+ Rounds(Main a){this.a=a;sound=a.sound;haptics=a.haptics;}
  TextView text(String s,int sp,int color){
    TextView t=a.label(s,sp,color);t.setPadding(0,dp(4),0,dp(4));return t;
  }
@@ -39,7 +40,7 @@ class Rounds {
  void stop(){if(pending!=null){pending.cancel();pending=null;}timer.removeCallbacksAndMessages(null);if(job!=null)job.cancel(true);job=null;}
  void close(){stop();a.rounds=null;}
  void exit(boolean review){
-   close();a.reviewing=review&&!a.chosen.isEmpty();a.show(a.home);a.render();a.list.setSelection(0);
+   a.navigate(review?2:0);
  }
  void back(){
    if(mode<0)exit(false);
@@ -49,7 +50,7 @@ class Rounds {
  void base(String name){
    panel=a.box(false);LinearLayout top=a.box(true);
    top.addView(btn("‹  Back",this::back));a.flex(top,text(name,18,WHITE));
-   top.addView(btn("End",()->{a.reset();a.finishAndRemoveTask();}));
+   top.addView(btn("End",a::end));
    panel.addView(top);a.show(panel);
  }
  LinearLayout scroll(){
@@ -64,6 +65,9 @@ class Rounds {
    stop();mode=-1;summary=false;deck.clear();moves.clear();initial.clear();originals.clear();deadline=0;
    base("Pick a quest");LinearLayout l=scroll();
    l.addView(text("Every review counts. Nothing is removed here.",15,MUTE));
+   l.addView(btn("First Steps · Practice without permissions",()->new Tutorial(a).start()));
+   if(a.busy||!a.available()){l.addView(btn("Go to library",()->a.navigate(0)));return;}
+   l.addView(btn("Sort It Out · Set up destinations",()->sortSetup(0)));
    l.addView(text("QUICK START",12,MINT));
    option(l,"Heavy Hitters","10 largest videos",0);
    option(l,"Quick Draw","2 minutes, shuffled",1);
@@ -80,12 +84,19 @@ class Rounds {
    option(l,"Then & Now","Oldest and newest photos",10);
    option(l,"Best of the Bunch","Pick a winner from a photo burst",11);
    option(l,"Swipe review","Current library filter",12);
-   Switch h=new Switch(a);h.setText("Haptic feedback");h.setChecked(haptics);h.setOnCheckedChangeListener((v,b)->haptics=b);
-   Switch s=new Switch(a);s.setText("System click sounds");s.setChecked(sound);s.setOnCheckedChangeListener((v,b)->sound=b);
-   h.setMinHeight(dp(48));s.setMinHeight(dp(48));l.addView(h);l.addView(s);
-   l.addView(text("Stars and Later last through the round summary. The queue lasts until you leave the app or tap End. No score is saved.",14,MUTE));
-   if(!a.chosen.isEmpty())panel.addView(btn("Review queue  ·  "+a.chosen.size(),()->exit(true)));
+   l.addView(text("Keep protects from ordinary quests. Favorites and folder changes await review. Later lasts until exit.",14,MUTE));
+   panel.addView(btn("Review session",a::end));
  }
+ String[] paths=new String[4];
+ void sortSetup(int i){
+   if(i==4){start(14,"Sort It Out");return;}
+   new AlertDialog.Builder(a).setTitle("Swipe "+new String[]{"right","left","up","down"}[i])
+    .setItems(new String[]{"Choose photo folder","Decide later"},(d,k)->{
+      if(k==1){paths[i]=null;sortSetup(i+1);}
+      else Folders.pick(a,Collections.singletonList(new Item()),path->{paths[i]=path;sortSetup(i+1);});
+    }).show();
+ }
+ String direction(int i){return paths[i]==null?"Later":paths[i];}
  LocalDate date(Item x){return Instant.ofEpochMilli(x.time).atZone(ZoneId.systemDefault()).toLocalDate();}
  String stamp(Item x){return x.time>0?date(x).format(DateTimeFormatter.ofPattern("MMM d, yyyy")):"Undated";}
  void limit(int n){if(deck.size()>n)deck.subList(n,deck.size()).clear();}
@@ -93,8 +104,10 @@ class Rounds {
    mode=m;title=name;initial.addAll(a.chosen);leader=0;errors=0;
    LocalDate now=LocalDate.now();
    for(Item x:a.all){
-     if(initial.contains(x.uri))continue;
-     if(m==13&&x.video||m==0&&!x.video||m==2&&!match(3,x.video,x.path+x.name)||m==12&&!match(a.filter,x.video,x.path+x.name))continue;
+     if(initial.contains(x.uri)||m==14&&x.video)continue;
+     if(m!=4&&m!=11&&m!=13&&(a.locked(x)||a.plan.kind(x)>=0))continue;
+     if(m==12&&!a.shown.contains(x))continue;
+     if(m==13&&x.video||m==0&&!x.video||m==2&&!match(3,x.video,x.path+x.name))continue;
      if(m>=6&&m<=11&&x.time<=0||m==6&&!anniversary(date(x),now)||(m==10||m==11)&&x.video)continue;
      deck.add(x);
    }
@@ -222,7 +235,7 @@ class Rounds {
  Item current(){return deck.get(moves.size()+(mode==11?1:0));}
  LinearLayout card(Item x,String heading){
    LinearLayout l=a.box(false);l.setBackground(a.bg(CARD));l.setPadding(dp(7),dp(6),dp(7),dp(6));
-   l.addView(text(heading,13,MINT));
+   l.addView(text((a.locked(x)?"◆ ":"")+heading,13,MINT));
    ImageView img=new ImageView(a);img.setContentDescription(x.name);a.flex(l,img);a.image(x,img,900);
    TextView name=text(x.name,14,WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);l.addView(name);
    TextView path=text(x.path,12,MUTE);path.setSingleLine();path.setEllipsize(android.text.TextUtils.TruncateAt.START);l.addView(path);
@@ -243,15 +256,21 @@ class Rounds {
      LinearLayout left=card(ref,contest?"A   ·   Leading":mode==4?"A   ·   Keep":"A   ·   Compare");
      LinearLayout right=card(x,contest?"B   ·   Challenger":"B   ·   Review");
      pair.addView(left,new LinearLayout.LayoutParams(0,-1,1));pair.addView(new View(a),dp(6),1);pair.addView(right,new LinearLayout.LayoutParams(0,-1,1));
+     if(!ref.video&&!x.video)panel.addView(btn("Zoom together  /  Slider",()->new Viewer(a).open(ref,x)));
      if(mode==13)panel.addView(btn("Possible match · Review B · Swap A and B",this::swapPair));
      else panel.addView(text(contest?"Choose a favorite. Both files stay.":mode==4?"Byte match. Only B can be queued here.":"Decide on B. Tap either photo to enlarge.",13,MUTE));
    }else{
      LinearLayout tile=card(x,x.video?String.format(Locale.US,"▶  %d:%02d    ·    Tap to play",x.seconds/60,x.seconds%60):"PHOTO    ·    Tap to enlarge");
      a.flex(panel,tile);swipe(tile);
-     panel.addView(text("← Queue    ↑ Star    ↓ Later    Keep →",14,MUTE));
+     panel.addView(text(mode==14?"Swipe or tap a destination":"← Discard    ↑ Favorite    ↓ Later    Keep →",14,MUTE));
    }
    LinearLayout buttons=a.box(true);panel.addView(buttons);
-   if(mode==11){a.flex(buttons,btn("Choose A",()->move(0)));a.flex(buttons,btn("Choose B",()->move(1)));}
+   if(a.left)buttons.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
+   if(mode==14){
+     LinearLayout line=a.strip(panel);
+     for(int i:new int[]{1,2,3,0}){int k=i;line.addView(btn(new String[]{"→ ","← ","↑ ","↓ "}[k]+direction(k),()->move(k)));}
+   }
+   else if(mode==11){a.flex(buttons,btn("Choose A",()->move(0)));a.flex(buttons,btn("Choose B",()->move(1)));}
    else if(mode==13){
      a.flex(buttons,btn("Keep both",()->move(0)));
      a.flex(buttons,btn("Queue B",()->move(1)));
@@ -266,12 +285,12 @@ class Rounds {
    tile.setOnTouchListener(new View.OnTouchListener(){
      float x,y;
      public boolean onTouch(View v,MotionEvent e){
-       float dx=e.getRawX()-x,dy=e.getRawY()-y;int dir=gesture(dx,dy,dp(68));
+       float dx=e.getRawX()-x,dy=e.getRawY()-y;int dir=gesture(dx,dy,dp(a.sensitivity));
        switch(e.getActionMasked()){
          case MotionEvent.ACTION_DOWN:x=e.getRawX();y=e.getRawY();return true;
          case MotionEvent.ACTION_MOVE:
            v.setTranslationX(dx*.52f);v.setTranslationY(dy*.32f);v.setRotation(dx/dp(35));
-           if(mode!=1)clock.setText(dir<0?(moves.size()+1)+" / "+goal():"Release to "+names[dir].toLowerCase(Locale.ROOT));
+           if(mode!=1)clock.setText(dir<0?(moves.size()+1)+" / "+goal():"Release to "+(mode==14?direction(dir):names[dir].toLowerCase(Locale.ROOT)));
            return true;
          case MotionEvent.ACTION_UP:
            if(dir>=0&&!summary){v.setTranslationX(0);v.setTranslationY(0);v.setRotation(0);move(dir);return true;}
@@ -284,9 +303,10 @@ class Rounds {
  void move(int d){
    if(summary||moves.size()>=goal())return;
    if(mode==11){if(d==1)leader=moves.size()+1;}
-   else if(d==1){
-     if(a.chosen.size()>=100){a.note("Queue full. Review your 100 files first.");return;}
-     a.chosen.add(current().uri);
+   else {
+     List<Item> targets=mode==13&&d==0?Arrays.asList(current(),originals.get(moves.size())):Collections.singletonList(current());
+     int action=mode==14?(paths[d]==null?3:4):d;
+     if(!a.decide(targets,action,mode==14&&paths[d]!=null?paths[d]:""))return;
    }
    if(haptics)panel.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK);
    if(sound)panel.playSoundEffect(SoundEffectConstants.CLICK);
@@ -296,7 +316,7 @@ class Rounds {
    if(moves.isEmpty())return;
    int d=moves.remove(moves.size()-1);
    if(mode==11){leader=moves.lastIndexOf(1)+1;}
-   else if(d==1)a.chosen.remove(current().uri);
+   else a.undo();
    draw();
  }
  void finish(){
@@ -309,7 +329,8 @@ class Rounds {
    TextView big=text(mode==11?n+" matchups":mode==13?n+" pairs reviewed":n+" reviewed",30,MINT);l.addView(big);
    big.setAlpha(0);big.setTranslationY(dp(10));big.animate().alpha(1).translationY(0).setDuration(350);
    if(n>0&&haptics)panel.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-   if(mode==11){
+   if(mode==14){l.addView(text("Folder choices are pending. Review before moving.",16,MINT));}
+   else if(mode==11){
      l.addView(text(n==goal()?"Your winner  ·  Both sides kept":"Current leader  ·  All files kept",16,WHITE));
      l.addView(card(deck.get(leader),"★  Session pick"),-1,dp(300));
    }else{
@@ -318,18 +339,16 @@ class Rounds {
      bar.setProgressTintList(android.content.res.ColorStateList.valueOf(0xffffba9d));
      int ratio=(int)(1000.0*queued/Math.max(1,volume));bar.post(()->bar.setProgress(ratio,true));
      l.addView(text(counts[0]+" kept   ·   "+counts[2]+" starred   ·   "+counts[3]+" later",15,MUTE));
-     l.addView(text("Nothing deleted. Queue totals are estimates. Stars and Later clear when you leave this round.",14,MUTE));
+     l.addView(text("Nothing deleted. Queue totals are estimates. Review all choices before finishing your session.",14,MUTE));
      for(int k:new int[]{2,3})if(counts[k]>0){
        l.addView(text(k==2?"★  Starred":"Later",18,MINT));
        for(int i=0;i<n;i++)if(moves.get(i)==k){Item x=deck.get(i);l.addView(btn(x.name,()->a.preview(x)));}
      }
    }
    if(n>0&&mode!=1)l.addView(btn("Undo last decision",this::undo));
-   if(!a.chosen.isEmpty()){
-     TextView review=btn("Review full queue  ·  "+a.chosen.size(),()->exit(true));review.setBackground(a.bg(MINT));review.setTextColor(BG);panel.addView(review);
+   if(!a.plan.entries.isEmpty()){
+     TextView review=btn("Review session  ·  "+a.plan.entries.size(),()->exit(true));review.setBackground(a.bg(MINT));review.setTextColor(BG);panel.addView(review);
    }
    panel.addView(btn("More quests",this::menu));
  }
 }
-
-

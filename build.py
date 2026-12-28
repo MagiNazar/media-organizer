@@ -9,7 +9,7 @@ b=P('build')
 b.mkdir(exist_ok=True)
 run(bt/'aapt2.exe','compile','--dir','res','-o',b/'res.zip')
 run(bt/'aapt2.exe','link','-I',jar,'--manifest','AndroidManifest.xml','-o',b/'base.apk',b/'res.zip')
-run('javac','-encoding','UTF-8','--release','8','-classpath',jar,'-d',b/'classes','Main.java','Logic.java','Rounds.java','Similarity.java')
+run('javac','-encoding','UTF-8','--release','8','-classpath',jar,'-d',b/'classes',*[str(f) for f in P('.').glob('*.java') if f.name!='Test.java'])
 run('jar','cf',b/'code.jar','-C',b/'classes','.')
 run('java','-cp',bt/'lib/d8.jar','com.android.tools.r8.D8','--min-api','30','--lib',jar,'--output',b,b/'code.jar')
 with zipfile.ZipFile(b/'base.apk','a') as z:z.write(b/'classes.dex','classes.dex')
@@ -20,7 +20,7 @@ if not (keys/'private.p12').exists():
  import secrets
  P('private.txt').write_text(secrets.token_hex(24))
  run('keytool','-genkeypair','-alias','preview','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=Media Organizer Preview','-keystore','private.p12','-storepass:file','private.txt')
-out='MediaOrganizer-0.3.apk'
+out='MediaOrganizer-0.4.apk'
 java('apksigner','sign','--ks',keys/'private.p12','--ks-pass','file:'+str(keys/'private.txt'),'--out',out,b/'aligned.apk')
 java('apksigner','verify','--verbose',out)
 run(bt/'aapt.exe','dump','badging',out)

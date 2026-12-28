@@ -1,0 +1,35 @@
+name: Android preview
+on:
+  push:
+    branches: [main, preview-04]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  preview:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify decision and matching logic
+        shell: pwsh
+        run: |
+          javac -encoding UTF-8 -d build/test Logic.java Decisions.java Similarity.java Test.java
+          if ($LASTEXITCODE) { exit 1 }
+          java -ea -cp build/test app.nazar.media.preview.Test
+      - name: Prepare independent test package
+        shell: pwsh
+        run: |
+          sdkmanager "platforms;android-35" "build-tools;35.0.0"
+          if ($LASTEXITCODE) { exit 1 }
+          (Get-Content AndroidManifest.xml -Raw).Replace('package="app.nazar.media.preview"','package="app.nazar.media.trial"').Replace('android:name=".Main"','android:name="app.nazar.media.preview.Main"').Replace('android:label="Media Organizer"','android:label="Media Organizer Trial"') | Set-Content AndroidManifest.xml
+      - name: Build and verify
+        run: python build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MediaOrganizer-Trial
+          path: MediaOrganizer-0.4.apk
+          if-no-files-found: error
+          retention-days: 14

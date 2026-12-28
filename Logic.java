@@ -43,4 +43,3 @@ class Logic {
    return d.getYear()<today.getYear() && d.getDayOfYear()>0 && d.getMonth()==today.getMonth() && d.getDayOfMonth()==today.getDayOfMonth();
  }
 }
-
