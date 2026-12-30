@@ -127,6 +127,7 @@ for mode,minimum in [('threebutton',76),('gestural',50)]:
     time.sleep(3)
     assert '[x] '+package in shell('cmd','overlay','list')
     shell('am','start','-S','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
+    tap('Photos')
     tap('sample.jpg')
     bottom=int(re.findall(r'\d+',find('Keep').get('bounds'))[-1])
     gap=(height-bottom)/density
