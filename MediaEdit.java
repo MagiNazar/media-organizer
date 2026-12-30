@@ -154,7 +154,9 @@ final class MediaEdit {
      if(cr.update(out,cv,null,null)!=1)throw new IOException();
      out=null;
      a.runOnUiThread(()->{if(!a.isDestroyed()){a.note("Copy saved in "+folder());if(v.dialog.isShowing()){lock(false);v.editor(false);}}});
-   }catch(Exception|OutOfMemoryError e){fail("Could not save. Check space and format. Original unchanged.");}
+   }catch(Exception|OutOfMemoryError e){String code=e.getClass().getSimpleName();
+     for(StackTraceElement line:e.getStackTrace())if(line.getClassName().equals(MediaEdit.class.getName())){code+=" "+line.getLineNumber();break;}
+     fail("Could not save. Check space and format. Original unchanged. ("+code+")");}
    finally{if(out!=null)try{cr.delete(out,"is_pending=1",null);}catch(Exception ignored){}}
  }
  void writeImage(Uri out)throws IOException{

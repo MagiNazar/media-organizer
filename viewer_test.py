@@ -24,9 +24,14 @@ def check_copy(root,ext):
             if '/Media Organizer/' in name and name.endswith(ext) and '/.pending-' not in name:
                 adb('pull',name,'export'+ext)
                 sp.run(['ffmpeg','-v','error','-xerror','-i','export'+ext,'-f','null','-'],check=True)
-                print('Decoded',ext,'copy',flush=True)
+                if ext=='.mp4':
+                    length=float(sp.check_output(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0','export.mp4']))
+                    assert 0<length<39,length
+                print('Decoded' ,ext,'copy',flush=True)
                 return
         time.sleep(1)
+    print([n.get('text') for n in tree().iter('node') if n.get('text')],flush=True)
+    print(adb('logcat','-b','crash','-d')[-1800:])
     raise AssertionError(names)
 for fixture in ['sample.jpg','sample.mp4']:
     dest='/sdcard/DCIM/'+fixture
@@ -37,6 +42,7 @@ shell('am','start','-S','-W','-n','app.nazar.media.trial/app.nazar.media.preview
 tap('sample.jpg')
 tap('Crop')
 tap('Save copy')
+find('Save a separate copy?')
 tap('Save copy')
 check_copy('Pictures','.png')
 tap('Done')
@@ -44,8 +50,10 @@ tap('sample.mp4')
 tap('+30s')
 tap('−10s')
 tap('−30s')
+tap('+10s')
 tap('Trim')
 tap('Save copy')
+find('Save a separate copy?')
 tap('Save copy')
 check_copy('Movies','.mp4')
 find('Full')
