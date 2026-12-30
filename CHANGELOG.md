@@ -4,6 +4,11 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.4.1 alpha · 2026-12-29
+
+- Delay system bar styling until the root view attaches, fixing a startup crash on affected devices.
+- Add an Android emulator check for first launch and relaunch with media access.
+
 - Mark reduced photo previews in the viewer. Info shows original and preview dimensions and explains why zooming can look soft.
 
 ## 0.4.0 alpha · 2026-12-28

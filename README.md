@@ -1,6 +1,6 @@
 # Media Organizer
 
-**Android alpha · 0.4.0 · Working title**  
+**Android alpha · 0.4.1 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
 Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **Heavy Hitters** for your ten largest videos, or **On This Day** for photos and videos from past years. Keeping everything still counts as a completed review.

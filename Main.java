@@ -73,7 +73,12 @@ public class Main extends Activity {
    shell.setOnApplyWindowInsetsListener((v,w)->{
      Insets i=w.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
      v.setPadding(i.left+dp(12),i.top+dp(4),i.right+dp(12),i.bottom+dp(4));return w;});
-   restore();setContentView(shell);
+   setContentView(shell);
+   shell.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
+     public void onViewAttachedToWindow(View v){applyBars();}
+     public void onViewDetachedFromWindow(View v){}
+   });
+   restore();
  }
   boolean has(String p){return checkSelfPermission(p)==0;}
  boolean partial(){return Build.VERSION.SDK_INT>=34 && has(READ_MEDIA_VISUAL_USER_SELECTED);}
@@ -165,7 +170,14 @@ public class Main extends Activity {
    WHITE=light?0xff142628:0xfff3f8fa;MUTE=light?0xff42595e:0xffaec3ca;
    MINT=light?0xff006750:0xff86ead0;CARD=light?0xffddeee9:theme==3?0xff121212:0xff1c3038;
    shell.setBackgroundColor(BG);
-   if(getWindow().getInsetsController()!=null)getWindow().getInsetsController().setSystemBarsAppearance(light?24:0,24);
+   if(shell.isAttachedToWindow())applyBars();
+ }
+ void applyBars(){
+   WindowInsetsController controller=shell.getWindowInsetsController();
+   if(controller==null)return;
+   int mask=WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+       |WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+   controller.setSystemBarsAppearance(BG==0xfff4faf8?mask:0,mask);
  }
  public void onConfigurationChanged(android.content.res.Configuration config){
    super.onConfigurationChanged(config);if(theme==0&&rounds==null&&review==null&&preview==null){colors();if(page==3)options();else library();}
