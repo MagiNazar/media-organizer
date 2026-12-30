@@ -40,7 +40,7 @@ final class Tutorial {
      LinearLayout body=a.scroll(root);
      body.addView(a.label("Ready to review",22,WHITE));
      body.addView(a.label("Tap End to check your choices. You can still leave a photo out before confirming.",16,MUTE));
-     for(int i=0;i<count;i++)body.addView(a.label(names[i]+"   ·   "+actions[decisions[i]],17,WHITE));
+     for(int i=0;i<count;i++)a.flex(sampleRow(body,i),a.label(names[i]+"   ·   "+actions[decisions[i]],16,WHITE));
    }else{
      root.addView(a.label(names[count],20,WHITE));
      root.addView(a.label(new String[]{"Try swiping right to protect this sunset, or tap any action below.",
@@ -49,7 +49,7 @@ final class Tutorial {
      ImageView card=new ImageView(a);card.setContentDescription(names[count]);
      if(cards[count]==null)cards[count]=sample(count);
      card.setImageBitmap(cards[count]);card.setBackground(a.bg(CARD));a.flex(root,card);
-     TextView hint=a.label("← Discard     ↓ Later     ↑ Favorite     Keep →",14,MINT);hint.setGravity(Gravity.CENTER);root.addView(hint);
+     TextView hint=a.label("Swipe the photo or tap an action",14,MINT);hint.setGravity(Gravity.CENTER);root.addView(hint);
      card.setOnTouchListener(new View.OnTouchListener(){
        float x,y;
        public boolean onTouch(View v,MotionEvent e){
@@ -62,27 +62,39 @@ final class Tutorial {
          }else{
            v.setTranslationX(0);v.setTranslationY(0);
            if(e.getActionMasked()==1&&k>=0)choose(k);
-           else hint.setText("← Discard     ↓ Later     ↑ Favorite     Keep →");
+           else hint.setText("Swipe the photo or tap an action");
          }
          return true;
        }
      });
      LinearLayout row=a.box(true);root.addView(row);if(a.left)row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-     for(int i:new int[]{1,3,2,0}){int k=i;TextView b=a.btn(actions[k],()->choose(k));b.setPadding(0,0,0,0);b.setBackground(a.bg(CARD));a.flex(row,b);}
+     for(int i:new int[]{1,3,2,0}){int k=i;TextView b=a.btn(actions[k],()->choose(k));a.swipeButton(b,k);a.flex(row,b);}
    }
    LinearLayout foot=a.box(true);root.addView(foot);
    TextView undo=a.btn("Undo",this::undo);undo.setEnabled(count>0);undo.setAlpha(count>0?1:.4f);a.flex(foot,undo);
    if(count>0)a.flex(foot,a.primary("End",()->{reviewing=true;start();}));
  }
+ LinearLayout sampleRow(LinearLayout body,int index){
+   LinearLayout row=a.box(true);body.addView(row);
+   row.setPadding(0,a.dp(4),0,a.dp(4));
+   ImageView thumb=new ImageView(a);thumb.setImageBitmap(cards[index]);
+   thumb.setContentDescription("Enlarge "+names[index]);
+   thumb.setOnClickListener(v->{
+     ImageView large=new ImageView(a);large.setImageBitmap(cards[index]);large.setAdjustViewBounds(true);
+     new android.app.AlertDialog.Builder(a).setTitle(names[index]+"  ·  "+actions[decisions[index]])
+       .setView(large).setPositiveButton("Close",null).show();
+   });
+   row.addView(thumb,a.dp(72),a.dp(72));return row;
+ }
  void review(LinearLayout root){
    LinearLayout body=a.scroll(root);
    body.addView(a.label("Review practice choices",20,WHITE));
-   body.addView(a.label("Uncheck a photo to skip it. In a real review Android may also ask you to approve gallery changes.",15,MUTE));
+   body.addView(a.label("Tap a photo to enlarge it. Uncheck its name to skip it.",15,MUTE));
    int trash=0,chosen=0;
    for(int i=0;i<count;i++){
      int k=i;CheckBox b=new CheckBox(a);b.setTextColor(WHITE);b.setMinHeight(a.dp(48));
      b.setText(names[i]+"  ·  "+actions[decisions[i]]);b.setChecked(include[i]);
-     b.setOnClickListener(v->{include[k]=b.isChecked();start();});body.addView(b);
+     b.setOnClickListener(v->{include[k]=b.isChecked();start();});a.flex(sampleRow(body,i),b);
      if(include[i]){chosen++;if(decisions[i]==1)trash++;}
    }
    body.addView(a.label(chosen+" selected  ·  "+trash+" queued for Trash",16,MINT));

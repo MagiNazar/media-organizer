@@ -47,6 +47,8 @@ final class Review {
        LinearLayout file=a.box(true);body.addView(file);CheckBox box=new CheckBox(a);
        box.setContentDescription("Include "+x.name);box.setChecked(included(x));box.setEnabled(!omitted.contains(k));
        box.setOnClickListener(v->{if(!skipped.remove(x))skipped.add(x);show();});file.addView(box);
+       ImageView thumb=new ImageView(a);thumb.setContentDescription("Preview "+x.name);
+       thumb.setOnClickListener(v->a.preview(x));file.addView(thumb,a.dp(56),a.dp(56));a.image(x,thumb,a.dp(72));
        a.flex(file,a.btn(x.name+" · "+size(x.bytes)+"\n"+x.path+"  "+a.plan.entries.get(x).path,()->a.preview(x)));
        file.addView(a.btn("Edit",()->a.choices(Collections.singletonList(x))));
        }

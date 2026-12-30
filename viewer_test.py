@@ -50,6 +50,8 @@ for _ in range(30):
 else:raise AssertionError(listing[-1000:])
 shell('am','start' ,'-S','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
 tap('First Steps  ·  Try 3 photos')
+directions={n.get('content-desc') for n in tree().iter('node')}
+assert {'Keep, swipe right','Discard, swipe left','Later, swipe down','Favorite, swipe up'}<=directions,directions
 tap('Keep')
 tap('Discard')
 tap('Undo')
@@ -57,6 +59,12 @@ tap('Later')
 tap('Favorite')
 tap('End')
 find('3 selected  ·  0 queued for Trash')
+photos=[n for n in tree().iter('node') if n.get('content-desc','').startswith('Enlarge ')]
+assert len(photos)==3
+x,y,u,v=map(int,re.findall(r'\d+',photos[0].get('bounds')))
+shell('input','tap',str((x+u)//2),str((y+v)//2))
+find('Sunset ridge  ·  Keep')
+tap('Close')
 tap('Finish practice')
 tap('Create folder')
 field=next(n for n in tree().iter('node') if n.get('class')=='android.widget.EditText')
@@ -102,3 +110,19 @@ assert 'Full' not in [n.get('text') for n in tree().iter('node')]
 shell('wm','user-rotation','lock','0')
 find('Full')
 print('Viewer checks passed')
+
+tap('Done')
+height=int(shell('wm','size').split('x')[-1])
+density=int(shell('wm','density').split()[-1])/160
+for mode,minimum in [('threebutton',76),('gestural',50)]:
+    package='com.android.internal.systemui.navbar.'+mode
+    shell('cmd','overlay','enable-exclusive','--category',package)
+    time.sleep(3)
+    assert '[x] '+package in shell('cmd','overlay','list')
+    shell('am','start','-S','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
+    tap('sample.jpg')
+    bottom=int(re.findall(r'\d+',find('Keep').get('bounds'))[-1])
+    gap=(height-bottom)/density
+    print('Photo controls',mode,gap,'dp above screen edge',flush=True)
+    assert gap>=minimum,(mode,gap)
+    tap('Done')

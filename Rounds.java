@@ -261,7 +261,7 @@ class Rounds {
    }else{
      LinearLayout tile=card(x,x.video?String.format(Locale.US,"▶  %d:%02d    ·    Tap to play",x.seconds/60,x.seconds%60):"PHOTO    ·    Tap to enlarge");
      a.flex(panel,tile);swipe(tile);
-     panel.addView(text(mode==14?"Swipe or tap a destination":"← Discard    ↑ Favorite    ↓ Later    Keep →",14,MUTE));
+     if(mode==14)panel.addView(text("Swipe or tap a destination",14,MUTE));
    }
    LinearLayout buttons=a.box(true);panel.addView(buttons);
    if(a.left)buttons.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
@@ -274,7 +274,9 @@ class Rounds {
      a.flex(buttons,btn("Keep both",()->move(0)));
      a.flex(buttons,btn("Queue B",()->move(1)));
    }else for(int i:new int[]{1,3,2,0}){
-     int k=i;TextView t=btn(names[k],()->move(k));t.setTextColor(k==1?0xffffb099:MINT);t.setBackground(a.bg(CARD));a.flex(buttons,t);
+     int k=i;TextView t=btn(names[k],()->move(k));if(mode!=4&&mode!=10)a.swipeButton(t,k);
+     else t.setBackground(a.bg(CARD));
+     a.flex(buttons,t);
    }
    LinearLayout foot=a.box(true);panel.addView(foot);
    TextView undo=btn("↶  Undo",this::undo);undo.setEnabled(n>0);undo.setAlpha(n>0?1:.4f);a.flex(foot,undo);

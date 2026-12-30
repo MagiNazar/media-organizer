@@ -4,6 +4,13 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.6.1 alpha · 2026-12-29
+
+- Show bold, color-coded arrows directly above the action labels in First Steps and swipe rounds. Screen readers announce each direction.
+- Tap thumbnails to enlarge photos in the practice summary and review. Expanded session review groups now show previews too.
+- Place photo controls 32 dp above the navigation area and adapt to system buttons, gesture navigation and cutouts.
+- Link the changelog from trial release notes.
+
 ## 0.6.0 alpha · 2026-12-29
 
 - Add Create folder to the Library for use before selecting files. Pin it in compatible destination menus and offer deferred creation if needed.

@@ -85,6 +85,25 @@ public class Main extends Activity {
  TextView button(String s,View.OnClickListener click){
    TextView t=label(s,14,MINT);t.setGravity(Gravity.CENTER);t.setMinHeight(dp(48));t.setPadding(dp(9),0,dp(9),0);t.setOnClickListener(click);t.setFocusable(true);return t;
  }
+ void swipeButton(TextView button,int action){
+   boolean light=BG==0xfff4faf8;
+   int tint=(light?new int[]{0xff00604b,0xffa4212c,0xff805100,0xff254e9c}
+                  :new int[]{0xff86ead0,0xffffa69d,0xffffd66e,0xffafceff})[action];
+   int edge=dp(32);
+   Bitmap icon=Bitmap.createBitmap(edge,edge,Bitmap.Config.ARGB_8888);
+   Canvas c=new Canvas(icon);c.scale(edge/32f,edge/32f);
+   c.rotate(new int[]{0,180,-90,90}[action],16,16);
+   Paint brush=new Paint(Paint.ANTI_ALIAS_FLAG);brush.setColor(tint);
+   brush.setStyle(Paint.Style.STROKE);brush.setStrokeWidth(3.6f);
+   brush.setStrokeCap(Paint.Cap.ROUND);brush.setStrokeJoin(Paint.Join.ROUND);
+   Path arrow=new Path();arrow.moveTo(4,16);arrow.lineTo(28,16);
+   arrow.moveTo(18,6);arrow.lineTo(28,16);arrow.lineTo(18,26);c.drawPath(arrow,brush);
+   android.graphics.drawable.BitmapDrawable drawable=new android.graphics.drawable.BitmapDrawable(getResources(),icon);
+   drawable.setBounds(0,0,edge,edge);button.setCompoundDrawables(null,drawable,null,null);
+   button.setCompoundDrawablePadding(dp(2));button.setMinHeight(dp(66));button.setPadding(0,dp(5),0,dp(5));
+   button.setTextColor(WHITE);button.setTypeface(Typeface.DEFAULT_BOLD);button.setBackground(bg(CARD));
+   button.setContentDescription(button.getText()+", swipe "+new String[]{"right","left","up","down"}[action]);
+ }
  public void onCreate(Bundle b){
    super.onCreate(b);
    getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);

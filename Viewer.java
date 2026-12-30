@@ -42,9 +42,17 @@ final class Viewer {
    landscape=next;
    if(video!=null&&!editing)fullscreen(next);
  }
+ void positionControls(WindowInsets insets){
+   Insets safe=insets==null?Insets.NONE:insets.getInsetsIgnoringVisibility(
+     WindowInsets.Type.navigationBars()|WindowInsets.Type.displayCutout()|WindowInsets.Type.mandatorySystemGestures());
+   int margin=a.dp(10);
+   if(full)root.setPadding(0,0,0,0);
+   else root.setPadding(safe.left+margin,Math.max(safe.top,a.dp(16)),safe.right+margin,
+     safe.bottom+a.dp(item.video?20:32));
+ }
  void fullscreen(boolean value){
    full=value;expand.setText(full?"Exit full":"Full");
-   root.setPadding(full?0:a.dp(10),full?0:a.dp(32),full?0:a.dp(10),full?0:a.dp(30));
+   positionControls(root.getRootWindowInsets());
    WindowInsetsController bars=root.getWindowInsetsController();
    if(bars!=null){
      bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
@@ -80,7 +88,9 @@ final class Viewer {
    item=x;other=y;
    dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
    a.preview=dialog;a.viewer=this;dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
-   root=a.box(false);root.setBackgroundColor(BG);root.setPadding(a.dp(10),a.dp(40),a.dp(10),a.dp(36));
+   dialog.getWindow().setDecorFitsSystemWindows(false);
+   root=a.box(false);root.setBackgroundColor(BG);
+   root.setOnApplyWindowInsetsListener((view,insets)->{positionControls(insets);return insets;});
    head=a.box(true);root.addView(head);
    TextView name=a.label(x.name,15,WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);a.flex(head,name);
    if(y==null)head.addView(a.btn(x.video?"Trim":"Crop",this::startEdit));
