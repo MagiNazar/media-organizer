@@ -185,12 +185,13 @@ final class MediaEdit {
        if(vf.containsKey(MediaFormat.KEY_ROTATION))mux.setOrientationHint(vf.getInteger(MediaFormat.KEY_ROTATION));
        int vt=mux.addTrack(vf),at=audio<0?-1:mux.addTrack(e.getTrackFormat(audio));
        mux.start();
-       e.selectTrack(video);e.seekTo(syncUs,MediaExtractor.SEEK_TO_CLOSEST_SYNC);
-       if(e.getSampleTime()!=syncUs||(e.getSampleFlags()&MediaExtractor.SAMPLE_FLAG_SYNC)==0)throw new IOException();
+       e.selectTrack(video);
        if(audio>=0)e.selectTrack(audio);
+       e.seekTo(syncUs,MediaExtractor.SEEK_TO_CLOSEST_SYNC);
        MediaCodec.BufferInfo info=new MediaCodec.BufferInfo();ByteBuffer buf=ByteBuffer.allocateDirect(1024*1024);
        int frames=0;
-       while(e.getSampleTime()>=0&&e.getSampleTime()<end*1000L){
+       // AAC priming samples can have negative timestamps before the first video frame.
+       while(e.getSampleTrackIndex()>=0&&e.getSampleTime()<end*1000L){
          if(Thread.currentThread().isInterrupted())throw new IOException();
          long time=e.getSampleTime()-syncUs;
          if(time>=0){
@@ -199,6 +200,7 @@ final class MediaEdit {
            if(n>buf.capacity())buf=ByteBuffer.allocateDirect((int)n);
            buf.clear();if(e.readSampleData(buf,0)!=n)throw new IOException();
            boolean picture=e.getSampleTrackIndex()==video;
+           if(picture&&frames==0&&(time!=0||(flags&MediaExtractor.SAMPLE_FLAG_SYNC)==0))throw new IOException();
            info.set(0,(int)n,time,(flags&MediaExtractor.SAMPLE_FLAG_SYNC)!=0?MediaCodec.BUFFER_FLAG_KEY_FRAME:0);
            mux.writeSampleData(picture?vt:at,buf,info);if(picture)frames++;
          }
