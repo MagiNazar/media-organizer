@@ -39,11 +39,12 @@ def check_copy(root,ext):
     print([n.get('text') for n in tree().iter('node') if n.get('text')],flush=True)
     print(adb('logcat','-b','crash','-d')[-1800:])
     raise AssertionError(names)
-for fixture in ['sample.jpg','sample.mp4']:
+sp.run(['ffmpeg','-loglevel','error','-i','sample.jpg','-vf','scale=1152:256','small.jpg'],check=True)
+for fixture in ['sample.jpg','sample.mp4','small.jpg']:
     dest='/sdcard/DCIM/'+fixture
     adb('push',fixture,dest)
     shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+dest)
-for media,fixture in [('images','sample.jpg'),('video','sample.mp4')]:
+for media,fixture in [('images','sample.jpg'),('video','sample.mp4'),('images','small.jpg')]:
     for attempt in range(30):
         listing=shell('content','query','--uri','content://media/external_primary/'+media+'/media',
                       '--projection','_display_name','--where',"'is_trashed=0 AND is_pending=0'")
@@ -55,12 +56,15 @@ for media,fixture in [('images','sample.jpg'),('video','sample.mp4')]:
 shell('am','start' ,'-S','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
 find('sample.jpg')
 tap('First Steps  ·  Try 3 photos')
+tap('Start practice')
 find('Keep')
 directions={n.get('content-desc') for n in tree().iter('node')}
 assert {'Keep, swipe right','Discard, swipe left','Later, swipe down','Favorite, swipe up'}<=directions,directions
 tap('Keep')
 tap('Discard')
+find('Morning hills is queued. Tap Undo to bring it back, or keep going with this photo.')
 tap('Undo')
+find('Restored! Choose another action for this photo.')
 tap('Later')
 find('Moonlit sail')
 tap('Favorite')
@@ -76,7 +80,36 @@ tap('Finish practice')
 find('Try a quest?')
 find('Quick Draw')
 find('Heavy Hitters')
-tap('Not now')
+tap('Lookalikes')
+find('Compare')
+def sides():
+    ui=tree()
+    captions=[n.get('content-desc') for n in ui.iter('node') if n.get('content-desc','').startswith('Open ')]
+    return {s[5]:s[7:] for s in captions if s.startswith(('Open A ','Open B '))}
+original=sides()
+assert set(original.values())=={'sample.jpg','small.jpg'},original
+tap('Swap')
+find('Compare')
+assert sides()=={'A':original['B'],'B':original['A']}
+tap('Compare')
+find('Drag the divider to reveal A on the left and B on the right.')
+assert any('Higher resolution' in n.get('text','') for n in tree().iter('node'))
+tap('Split View')
+find('Pinch to zoom both photos. Drag while zoomed to move them together.')
+tap('Hide details')
+find('Show details')
+assert not any(' MP' in n.get('text','') for n in tree().iter('node'))
+tap('Show details')
+tap('Overlay Comparison')
+tap('Done')
+for choice,total in [('Discard A',1),('Discard B',1),('Discard both',2),('Decide later',0),('Keep both',0)]:
+    tap(choice)
+    find('Undo last decision')
+    assert any(n.get('text','').startswith(str(total)+' queued for Trash') for n in tree().iter('node')),choice
+    tap('Undo last decision')
+    find('1 / 1   ·   0 queued')
+print('Lookalikes metadata, Swap, overlay, split, pair decisions and Undo passed',flush=True)
+tap('Library')
 find('Create folder')
 assert not any('First Steps' in n.get('text','') for n in tree().iter('node'))
 tap('Quests')

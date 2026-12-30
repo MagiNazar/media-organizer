@@ -30,6 +30,7 @@ public class Main extends Activity {
  final HashSet<String> keeps=new HashSet<>(),pins=new HashSet<>();
  final LinkedHashSet<String> recent=new LinkedHashSet<>();
  SharedPreferences prefs;
+ boolean showStats=true;
  boolean remember,saveStyle,saveFolders,left,grid,haptics=true,sound,busy,external,loaded;
  int theme,filter,thumb=84,sensitivity=68,page;
  volatile int gen;
@@ -184,6 +185,18 @@ public class Main extends Activity {
    }
  }
  void note(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+ TextView photoStats(Item x,Item other){
+   long pixels=(long)x.width*x.height,peer=(long)other.width*other.height;
+   boolean higher=peer>0&&pixels>peer;
+   String dim=pixels>0?x.width+" × "+x.height+"\n"+String.format(Locale.getDefault(),"%.2f MP",pixels/1e6):"Dimensions unavailable";
+   TextView t=label(dim+"  ·  "+size(x.bytes)+(higher?"\nHigher resolution":""),12,higher?MINT:MUTE);
+   t.setMinLines(3);t.setGravity(Gravity.TOP|Gravity.CENTER_HORIZONTAL);if(higher)t.setTypeface(Typeface.DEFAULT_BOLD);
+   t.setVisibility(showStats?0:8);return t;
+ }
+ TextView statsButton(Runnable update){
+   TextView b=btn(showStats?"Hide details":"Show details",()->{showStats=!showStats;persist();update.run();});
+   b.setPadding(dp(2),0,dp(2),0);return b;
+ }
  void image(Item x,ImageView img,int side){
    CancellationSignal signal=new CancellationSignal();
    img.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){
@@ -201,6 +214,7 @@ public class Main extends Activity {
    keeps.clear();pins.clear();recent.clear();
    if(remember)keeps.addAll(prefs.getStringSet("ids",Collections.emptySet()));
    if(saveFolders){pins.addAll(prefs.getStringSet("pins",Collections.emptySet()));for(int i=0;i<5;i++){String p=prefs.getString("r"+i,"");if(!p.isEmpty())recent.add(p);}}
+   showStats=prefs.getBoolean("stats",true);
    theme=prefs.getInt("theme",0);thumb=prefs.getInt("thumb",84);sensitivity=prefs.getInt("gesture",68);
    left=prefs.getBoolean("left",false);grid=prefs.getBoolean("grid",false);haptics=prefs.getBoolean("haptic",true);sound=prefs.getBoolean("sound",false);
    colors();
@@ -212,7 +226,7 @@ public class Main extends Activity {
      e.putBoolean("folders",true).putStringSet("pins",new HashSet<>(pins));int i=0;
      for(String p:recent){e.putString("r"+i++,p);if(i==5)break;}
    }
-   if(saveStyle)e.putBoolean("style",true).putInt("theme",theme).putInt("thumb",thumb).putInt("gesture",sensitivity)
+   if(saveStyle)e.putBoolean("style",true).putBoolean("stats",showStats).putInt("theme",theme).putInt("thumb",thumb).putInt("gesture",sensitivity)
        .putBoolean("left",left).putBoolean("grid",grid).putBoolean("haptic",haptics).putBoolean("sound",sound);
    e.apply();
  }
@@ -271,6 +285,7 @@ public class Main extends Activity {
    l.addView(label("Appearance",16,MINT));LinearLayout themes=strip(l);
    String[] t={"System","Light","Dark","AMOLED"};
    for(int i=0;i<4;i++){int n=i;themes.addView(btn((i==theme?"✓ ":"")+t[i],()->{theme=n;colors();persist();options();}));}
+   toggle(l,"Show photo comparison details",showStats,b->showStats=b);
    toggle(l,"Grid view",grid,b->grid=b);toggle(l,"Left-handed controls",left,b->left=b);
    toggle(l,"Haptics",haptics,b->haptics=b);toggle(l,"Quest sounds",sound,b->sound=b);
    l.addView(btn("Thumbnail size  ·  "+thumb+" dp",()->{thumb=thumb==84?126:thumb==126?60:84;persist();options();}));

@@ -75,7 +75,7 @@ class Rounds {
    option(l,"Screenshot Cemetery","Review up to 100 screenshots, largest first.",2);
    option(l,"The Purge","Review about 1 GB of your largest files. Keep as many as you like.",3);
    l.addView(text("COMPARE",12,MINT));
-   option(l,"Lookalikes","Compare similar photos side by side. Keep both or queue one for Trash.",13);
+   option(l,"Lookalikes","Compare similar photos side by side. Keep both, discard either or both, or decide later.",13);
    option(l,"Déjà Vu","Find identical files and decide what to do with the extra copy.",4);
    option(l,"Best of the Bunch","Pick a winner from photos taken within 30 seconds. All photos stay.",11);
    option(l,"Then & Now","Compare your oldest and newest photos and review each one.",10);
@@ -263,6 +263,21 @@ class Rounds {
    l.addView(text(stamp(x)+"  ·  "+size(x.bytes),12,MUTE));
    l.setOnClickListener(v->a.preview(x));l.setSoundEffectsEnabled(sound);return l;
  }
+ static final int KEEP_PAIR=0,REMOVE_B=1,REMOVE_A=2,DEFER_PAIR=3,REMOVE_PAIR=4;
+ LinearLayout photoCard(Item x,Item peer,String side){
+   LinearLayout l=a.box(false);l.setBackground(a.bg(CARD));l.setPadding(dp(4),0,dp(4),dp(4));
+   TextView info=btn(side+" info"+(a.locked(x)?"  ·  Protected":""),()->new Viewer(a).info(x));
+   info.setPadding(0,0,0,0);l.addView(info);
+   TextView name=a.label(x.name,14,WHITE);name.setGravity(Gravity.CENTER);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+   l.addView(name);l.addView(a.photoStats(x,peer));
+   ImageView image=new ImageView(a);image.setContentDescription("Open "+side+" "+x.name);
+   a.flex(l,image);a.image(x,image,900);l.setOnClickListener(v->a.preview(x));return l;
+ }
+ void discardButton(LinearLayout row,String label,int code,boolean locked){
+   TextView t=btn(label,()->move(code));t.setPadding(0,0,0,0);
+   t.setTextColor(BG==0xfff4faf8?0xff9e2424:0xffffaea5);
+   t.setEnabled(!locked);t.setAlpha(locked?.45f:1);a.flex(row,t);
+ }
  void draw(){
    if(moves.size()>=goal()){finish();return;}
    summary=false;base(title);int n=moves.size();
@@ -274,12 +289,20 @@ class Rounds {
      boolean contest=mode==11;
      Item ref=contest?deck.get(leader):(mode==4||mode==13)?originals.get(n):deck.get(1-n);
      LinearLayout pair=a.box(true);a.flex(panel,pair);
-     LinearLayout left=card(ref,contest?"A   ·   Leading":mode==4?"A   ·   Keep":"A   ·   Compare");
-     LinearLayout right=card(x,contest?"B   ·   Challenger":"B   ·   Review");
+     LinearLayout left=mode==13?photoCard(ref,x,"A"):card(ref,contest?"A   ·   Leading":mode==4?"A   ·   Keep":"A   ·   Compare");
+     LinearLayout right=mode==13?photoCard(x,ref,"B"):card(x,contest?"B   ·   Challenger":"B   ·   Review");
      pair.addView(left,new LinearLayout.LayoutParams(0,-1,1));pair.addView(new View(a),dp(6),1);pair.addView(right,new LinearLayout.LayoutParams(0,-1,1));
-     if(!ref.video&&!x.video)panel.addView(btn("Zoom together  /  Slider",()->new Viewer(a).open(ref,x)));
-     if(mode==13)panel.addView(btn("Possible match · Review B · Swap A and B",this::swapPair));
-     else panel.addView(text(contest?"Choose a favorite. Both files stay.":mode==4?"Byte match. Only B can be queued here.":"Decide on B. Tap either photo to enlarge.",13,MUTE));
+     LinearLayout tools=a.box(true);panel.addView(tools);
+     if(mode==13)a.flex(tools,btn("Swap",this::swapPair));
+     if(!ref.video&&!x.video)a.flex(tools,a.primary("Compare",()->new Viewer(a).open(ref,x)));
+     if(mode==13){
+       a.flex(tools,a.statsButton(this::draw));
+       LinearLayout trash=a.box(true);panel.addView(trash);
+       discardButton(trash,"Discard A",REMOVE_A,a.locked(ref));
+       discardButton(trash,"Discard B",REMOVE_B,a.locked(x));
+       discardButton(trash,"Discard both",REMOVE_PAIR,a.locked(ref)||a.locked(x));
+       panel.addView(text("Discards go to Review. Protected photos stay safe.",12,MUTE));
+     }else panel.addView(text(contest?"Choose a favorite. Both files stay.":mode==4?"Byte match. Only B can be queued here.":"Decide on B. Tap either photo to enlarge.",13,MUTE));
    }else{
      LinearLayout tile=card(x,x.video?String.format(Locale.US,"▶  %d:%02d    ·    Tap to play",x.seconds/60,x.seconds%60):"PHOTO    ·    Tap to enlarge");
      a.flex(panel,tile);swipe(tile);
@@ -298,8 +321,8 @@ class Rounds {
    }
    else if(mode==11){a.flex(buttons,btn("Choose A",()->move(0)));a.flex(buttons,btn("Choose B",()->move(1)));}
    else if(mode==13){
-     a.flex(buttons,btn("Keep both",()->move(0)));
-     a.flex(buttons,btn("Queue B",()->move(1)));
+     a.flex(buttons,btn("Keep both",()->move(KEEP_PAIR)));
+     a.flex(buttons,btn("Decide later",()->move(DEFER_PAIR)));
    }else for(int i:new int[]{1,3,2,0}){
      int k=i;TextView t=btn(names[k],()->move(k));if(mode!=4&&mode!=10)a.swipeButton(t,k);
      else t.setBackground(a.bg(CARD));
@@ -331,8 +354,17 @@ class Rounds {
  void move(int d){
    if(summary||moves.size()>=goal())return;
    if(mode==11){if(d==1)leader=moves.size()+1;}
-   else {
-     List<Item> targets=mode==13&&d==0?Arrays.asList(current(),originals.get(moves.size())):Collections.singletonList(current());
+   else if(mode==13){
+     Item first=originals.get(moves.size()),second=current();
+     ArrayList<Item> pair=new ArrayList<>(Arrays.asList(first,second));
+     if(d==REMOVE_A)pair.remove(second);
+     if(d==REMOVE_B)pair.remove(first);
+     int action=d==KEEP_PAIR?Decisions.KEEP:d==DEFER_PAIR?Decisions.LATER:Decisions.TRASH;
+     if(action!=Decisions.TRASH)pair.removeIf(a::locked);
+     if(pair.isEmpty())a.plan.change(pair,action,"");
+     else if(!a.decide(pair,action,""))return;
+   }else {
+     List<Item> targets=Collections.singletonList(current());
      int action=mode==14?(paths[d]==null?3:4):d;
      if(action==0){
        targets=new ArrayList<>(targets);
@@ -355,9 +387,18 @@ class Rounds {
  void finish(){
    if(summary)return;
    stop();summary=true;base("Round summary");
-   LinearLayout l=scroll();int n=moves.size();long volume=0,queued=0;int[] counts=new int[4];
+   LinearLayout l=scroll();int n=moves.size();long volume=0,queued=0;int[] counts=new int[5];
    for(int i=0;i<n;i++){
-     Item x=deck.get(i);volume+=x.bytes;if(mode==13)volume+=originals.get(i).bytes;int d=moves.get(i);counts[d]++;if(d==1)queued+=x.bytes;
+     Item x=deck.get(i);volume+=x.bytes;if(mode==13){
+       Item first=originals.get(i);volume+=first.bytes;
+       for(Item photo:new Item[]{first,x}){
+         if(a.chosen.contains(photo.uri)){queued+=photo.bytes;counts[1]++;}
+         else if(a.plan.kind(photo)==Decisions.LATER)counts[3]++;
+         else if(a.locked(photo))counts[0]++;
+       }
+       continue;
+     }
+     int d=moves.get(i);counts[d]++;if(d==1)queued+=x.bytes;
    }
    TextView big=text(mode==11?n+" matchups":mode==13?n+" pairs reviewed":n+" reviewed",30,MINT);l.addView(big);
    big.setAlpha(0);big.setTranslationY(dp(10));big.animate().alpha(1).translationY(0).setDuration(350);
@@ -365,6 +406,11 @@ class Rounds {
    if(mode==14){
      l.addView(text("Confirm moves in Review. Later leaves photos in place.",16,MINT));
      for(int k=0;k<4;k++)if(counts[k]>0)l.addView(text(labels[k]+"  ·  "+direction(k)+"  ·  "+counts[k],15,WHITE));
+   }
+   else if(mode==13){
+     l.addView(text(counts[1]+" queued for Trash  ·  "+size(queued),17,WHITE));
+     l.addView(text(counts[0]+" protected  ·  "+counts[3]+" later",15,MUTE));
+     l.addView(text("Check your choices in Review. Nothing has been deleted.",14,MUTE));
    }
    else if(mode==11){
      l.addView(text(n==goal()?"Your winner  ·  Both sides kept":"Current leader  ·  All files kept",16,WHITE));

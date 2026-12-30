@@ -2,7 +2,7 @@
 
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-176B68) [![Latest release including prereleases](https://img.shields.io/github/v/release/MagiNazar/media-organizer?include_prereleases&sort=date&color=385A85)](https://github.com/MagiNazar/media-organizer/releases) [![Android preview workflow](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml)
 
-**Android alpha · 0.7.1 · Working title**  
+**Android alpha · 0.8.0 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
 Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **Heavy Hitters** for your ten largest videos, or **On This Day** for photos and videos from past years. Keeping everything still counts as a completed review.
@@ -11,7 +11,7 @@ Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **He
 
 | Quest | What it looks for | How to use it |
 | --- | --- | --- |
-| Lookalikes | Similar brightness patterns and colors across folders | Tap either image to enlarge it. Keep both or swap sides and queue B. |
+| Lookalikes | Similar brightness patterns and colors across folders | Compare the pair, then keep both, discard A, B or both, or decide later. Swap exchanges A and B. Undo reverses one pair decision. |
 | Déjà Vu | Equal file sizes followed by a byte comparison | Check the paths before queuing a copy. |
 | Best of the Bunch | Photos in one folder taken within 30 seconds | Pick a favorite through successive matchups. Both sides stay. |
 
@@ -19,7 +19,7 @@ Lookalikes scans accessible, unqueued photos newest first. It compares small 8 �
 
 ## First session
 
-Start **First Steps** before granting access. Follow the arrows above the action labels or tap a button to sort three illustrated samples. Try Undo, then tap a thumbnail to enlarge it in practice review. Uncheck any choice to skip it. Finish practice to try a suggested quest, browse all quests or choose **Not now**. No round starts automatically. The free-space meter shows the Android data volume in decimal GB. It turns amber below 20% free and red below 10%. Give the app access to a few disposable copies for real device tests.
+Start **First Steps** before granting access. Read how Keep works, then tap **Start practice**. Follow the arrows above the action labels or tap a button to sort three illustrated samples. Try Undo, then tap a thumbnail to enlarge it in practice review. Uncheck any choice to skip it. Finish practice to try a suggested quest, browse all quests or choose **Not now**. No round starts automatically. The free-space meter shows the Android data volume in decimal GB. It turns amber below 20% free and red below 10%. Give the app access to a few disposable copies for real device tests.
 
 - **Library** — Tap a photo to zoom, swipe to browse, or hold a tile to select several files. Open Actions to choose a destination, protect an item or queue it for disposal. A selection by itself never requests Trash.
 - **Quests** — In ordinary rounds, swipe right for Keep, left for Discard, up for Favorite and down for Later. In Sort It Out, tap a direction and choose a folder. For example, assign Right to Trips and Up to Family. Other directions start on Later and leave photos in place. Confirm queued moves in Review.
@@ -38,7 +38,7 @@ For video, seek to a starting point and choose **Trim**. Adjust the upper slider
 
 Both editors save immediately after confirmation, outside the review queue. Originals remain unchanged. New copies take extra space and may require reopening the app to appear.
 
-For two photos, try **Zoom together** or drag the reveal slider. Initial previews cap large decodes at 4,096 pixels per side and 12 megapixels for single images or 6 megapixels per photo in comparisons. On a reduced single photo, tap **Full detail** to inspect the visible region at original resolution. Drag to pan, pinch to magnify, then tap **Back to preview**. This does not change crop export limits.
+Tap **Compare** to open Overlay Comparison. Drag the divider or slider to reveal A on the left and B on the right. In **Split View**, pinch to zoom and pan both images together. Each filename has its own Info button. **Hide details** toggles original dimensions, megapixels and file size. Higher resolution means more pixels. Enable Appearance and controls in Settings to remember this choice. Initial previews cap large decodes at 4,096 pixels per side and 12 megapixels for single images or 6 megapixels per photo in comparisons. On a reduced single photo, tap **Full detail** to inspect the visible region at original resolution. Drag to pan, pinch to magnify, then tap **Back to preview**. This does not change crop export limits.
 
 ## Privacy and changes
 

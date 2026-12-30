@@ -4,6 +4,13 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.8.0 alpha · 2026-12-30
+
+- Explain Keep before practice. Acknowledge choices briefly, highlight Undo after discarding the second practice photo and guide the next choice after restoring a photo.
+- Add Discard A, Discard B, Discard both and Decide later in Lookalikes. Swap exchanges sides. One Undo reverses a pair decision. Discards still require Review and protected files stay protected.
+- Start Compare in Overlay Comparison with a draggable divider. Offer Split View with shared zoom and pan. Show matching filenames and Info controls.
+- Show original dimensions, MP and file size by default and highlight the higher pixel count. Remember the visibility toggle only with Appearance and controls enabled.
+
 ## 0.7.1 alpha · 2026-12-29
 
 - Offer optional quests after practice. Start a suggested round, browse all quests or choose Not now. If media access is missing, explain why it is needed before asking.

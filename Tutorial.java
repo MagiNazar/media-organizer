@@ -8,10 +8,9 @@ final class Tutorial {
  final Main a;
  final String[] names={"Sunset ridge","Morning hills","Moonlit sail"};
  final String[] actions={"Keep","Discard","Favorite","Later"};
- final String[] results={"Protected for this session. To keep it protected next time, enable saved Keeps in Settings.",
-   "Queued for Trash. Nothing is deleted yet. Undo brings this card back.",
-   "Queued as a gallery favorite. The star appears only after approval.",
-   "Set aside until you finish. Later makes no gallery changes."};
+ final String[] results={"Kept for this session","Queued for review","Favorite queued","Set aside for later"};
+ boolean intro=true,restored,practicedUndo;
+ String feedback="";
  final int[] decisions=new int[3];
  final boolean[] include={true,true,true};
  final Bitmap[] cards=new Bitmap[3];
@@ -22,20 +21,45 @@ final class Tutorial {
  void back(){if(completed){exit();return;}if(reviewing){reviewing=false;start();}else exit();}
  void choose(int k){
    if(count>=3)return;
+   restored=false;feedback=results[k];
    include[count]=true;decisions[count++]=k;start();
  }
- void undo(){if(count>0)count--;reviewing=false;start();}
+ void undo(){
+   if(count==0)return;
+   count--;restored=true;reviewing=false;feedback="Restored "+names[count];
+   if(count==1&&decisions[count]==1)practicedUndo=true;
+   start();
+ }
+ boolean undoLesson(){return count==2&&decisions[1]==1&&!practicedUndo&&!restored;}
+ void acknowledge(TextView hint){
+   if(feedback.isEmpty())return;
+   hint.setText("✓  "+feedback);feedback="";
+   if(a.haptics)hint.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
+   if(android.animation.ValueAnimator.areAnimatorsEnabled()){
+     hint.setScaleX(.9f);hint.setScaleY(.9f);hint.animate().scaleX(1).scaleY(1).setDuration(180);
+   }
+   hint.postDelayed(()->{if(hint.isAttachedToWindow())hint.setText("");},1500);
+ }
  void start(){
    a.tutorial=this;
    LinearLayout root=a.box(false);a.show(root);
    LinearLayout header=a.box(true);root.addView(header);
    a.flex(header,a.label("First Steps  ·  "+count+"/3",20,WHITE));
    header.addView(a.btn("Exit practice",this::exit));
+   if(intro){
+     LinearLayout body=a.scroll(root);
+     body.addView(a.label("Try three sample photos",23,WHITE));
+     body.addView(a.label("Swipe or tap a button. You can undo every choice here. Your gallery stays untouched.",16,MUTE));
+     body.addView(a.label("How Keep works",19,MINT));
+     body.addView(a.label("Keep protects a photo for this session. For future sessions, turn on Confirmed Keeps in Settings and confirm your choices in Review.",16,WHITE));
+     root.addView(a.primary("Start practice",()->{intro=false;start();}));return;
+   }
    ProgressBar progress=new ProgressBar(a,null,android.R.attr.progressBarStyleHorizontal);
    progress.setMax(3);progress.setProgress(count);root.addView(progress);
    root.addView(a.label("Practice photos only  ·  Your gallery is untouched",13,MUTE));
    if(reviewing){review(root);return;}
-   if(count>0)root.addView(a.label(names[count-1]+"  ·  "+results[decisions[count-1]],15,MINT));
+   TextView status=a.label("",15,MINT);status.setGravity(Gravity.CENTER);status.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+   root.addView(status);acknowledge(status);
    if(count==3){
      LinearLayout body=a.scroll(root);
      body.addView(a.label("Ready to review",22,WHITE));
@@ -43,9 +67,12 @@ final class Tutorial {
      for(int i=0;i<count;i++)a.flex(sampleRow(body,i),a.label(names[i]+"   ·   "+actions[decisions[i]],16,WHITE));
    }else{
      root.addView(a.label(names[count],20,WHITE));
-     root.addView(a.label(new String[]{"Try swiping right to protect this sunset, or tap any action below.",
-       "Try swiping left, then Undo. Discard only queues the photo for review.",
-       "Swipe down to decide later or up to mark a favorite."}[count],15,WHITE));
+     String instruction=restored?"Restored! Choose another action for this photo.":
+       undoLesson()?"Morning hills is queued. Tap Undo to bring it back, or keep going with this photo.":
+       new String[]{"Swipe right to Keep, or try another action.",
+       "Swipe left to queue this photo for review. Then try Undo.",
+       "Swipe down for Later or up for Favorite."}[count];
+     root.addView(a.label(instruction,15,WHITE));
      ImageView card=new ImageView(a);card.setContentDescription(names[count]);
      if(cards[count]==null)cards[count]=sample(count);
      card.setImageBitmap(cards[count]);card.setBackground(a.bg(CARD));a.flex(root,card);
@@ -71,7 +98,7 @@ final class Tutorial {
      for(int i:new int[]{1,3,2,0}){int k=i;TextView b=a.btn(actions[k],()->choose(k));a.swipeButton(b,k);a.flex(row,b);}
    }
    LinearLayout foot=a.box(true);root.addView(foot);
-   TextView undo=a.btn("Undo",this::undo);undo.setEnabled(count>0);undo.setAlpha(count>0?1:.4f);a.flex(foot,undo);
+   TextView undo=undoLesson()?a.primary("Undo",this::undo):a.btn("Undo",this::undo);undo.setEnabled(count>0);undo.setAlpha(count>0?1:.4f);a.flex(foot,undo);
    if(count>0)a.flex(foot,a.primary("End",()->{reviewing=true;start();}));
  }
  LinearLayout sampleRow(LinearLayout body,int index){

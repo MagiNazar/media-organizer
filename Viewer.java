@@ -92,9 +92,16 @@ final class Viewer {
    root=a.box(false);root.setBackgroundColor(BG);
    root.setOnApplyWindowInsetsListener((view,insets)->{positionControls(insets);return insets;});
    head=a.box(true);root.addView(head);
+   if(y!=null){
+     head.setOrientation(LinearLayout.VERTICAL);
+     LinearLayout top=a.box(true);head.addView(top);
+     detailsButton=a.statsButton(()->{changedStats=true;refreshHeaders();});a.flex(top,detailsButton);top.addView(a.btn("Done",dialog::dismiss));
+     headers=a.box(true);head.addView(headers);refreshHeaders();
+   }else{
    TextView name=a.label(x.name,15,WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);a.flex(head,name);
    if(y==null)head.addView(a.btn(x.video?"Trim":"Crop",this::startEdit));
    head.addView(a.btn("Info",()->info(x)));head.addView(a.btn("Done",dialog::dismiss));
+   }
    controls=a.box(false);
    if(x.video)movie();else photo();
    if(a.rounds==null&&y==null){
@@ -109,12 +116,37 @@ final class Viewer {
    }
    tools=a.box(false);tools.setVisibility(8);controls.addView(tools);
    root.addView(controls);dialog.setContentView(root);
-   dialog.setOnDismissListener(d->{if(canvas!=null)canvas.generation++;handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog){a.preview=null;a.viewer=null;}});
+   dialog.setOnDismissListener(d->{if(canvas!=null)canvas.generation++;handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog){a.preview=null;a.viewer=null;if(changedStats&&a.rounds!=null&&a.rounds.mode==13&&!a.rounds.summary)a.rounds.draw();}});
    dialog.setOnKeyListener((d,k,e)->{
      if(k!=KeyEvent.KEYCODE_BACK||!editing)return false;
      if(e.getAction()==KeyEvent.ACTION_UP&&!saving)editor(false);return true;
    });
    dialog.show();root.post(()->{if(dialog.isShowing())rotate(a.getResources().getConfiguration().orientation);});
+ }
+ LinearLayout headers;
+ TextView overlay,splitMode,instructions;
+ SeekBar compareSlider;
+ boolean changedStats;
+ TextView detailsButton;
+ void refreshHeaders(){
+   headers.removeAllViews();
+   for(Item photo:new Item[]{item,other}){
+     LinearLayout block=a.box(false);a.flex(headers,block);
+     String side=photo==item?"A":"B";
+     TextView name=a.label(photo.name,14,WHITE);name.setGravity(Gravity.CENTER);name.setSingleLine();
+     name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+     block.addView(name);block.addView(a.photoStats(photo,photo==item?other:item));
+     block.addView(a.btn(side+" info",()->info(photo)));
+   }
+   detailsButton.setText(a.showStats?"Hide details":"Show details");
+ }
+ void comparison(boolean over){
+   canvas.overlayMode=over;
+   overlay.setBackground(a.bg(over?CARD:BG));splitMode.setBackground(a.bg(!over?CARD:BG));
+   overlay.setSelected(over);splitMode.setSelected(!over);
+   compareSlider.setVisibility(over?View.VISIBLE:View.GONE);
+   instructions.setText(over?"Drag the divider to reveal A on the left and B on the right.":"Pinch to zoom both photos. Drag while zoomed to move them together.");
+   canvas.invalidate();
  }
  final Map<Item,String> sizes=new HashMap<>();
  void info(Item x){
@@ -129,12 +161,14 @@ final class Viewer {
    hint.setVisibility(View.GONE);root.addView(hint);
    canvas=new CanvasView();a.flex(root,canvas);
    if(other!=null){
+     instructions=a.label("",13,WHITE);instructions.setGravity(Gravity.CENTER);controls.addView(instructions);
+     compareSlider=new SeekBar(a);compareSlider.setMax(1000);compareSlider.setProgress(500);
+     compareSlider.setContentDescription("Photo divider");compareSlider.setMinimumHeight(a.dp(40));controls.addView(compareSlider);
+     compareSlider.setOnSeekBarChangeListener(new Change(){public void onProgressChanged(SeekBar b,int n,boolean user){canvas.divider=n/1000f;canvas.invalidate();}});
      LinearLayout row=a.box(true);controls.addView(row);
-     a.flex(row,a.btn("Side by side",()->{canvas.split=false;canvas.invalidate();}));
-     a.flex(row,a.btn("Reveal slider",()->{canvas.split=true;canvas.invalidate();}));
-     row.addView(a.btn("B info",()->info(other)));
-     SeekBar slider=new SeekBar(a);slider.setProgress(50);controls.addView(slider);
-     slider.setOnSeekBarChangeListener(new Change(){public void onProgressChanged(SeekBar b,int n,boolean user){canvas.split=true;canvas.divider=n/100f;canvas.invalidate();}});
+     overlay=a.btn("Overlay Comparison",()->comparison(true));a.flex(row,overlay);
+     splitMode=a.btn("Split View",()->comparison(false));a.flex(row,splitMode);
+     comparison(true);
    }
    a.thumbs.execute(()->{
      for(Item x:new Item[]{item,other}){
@@ -192,7 +226,7 @@ final class Viewer {
        });
      },110);
    }
-   Bitmap one,two;float zoom=1,dx,dy,divider=.5f;boolean split,pinch;
+   Bitmap one,two;float zoom=1,dx,dy,divider=.5f;boolean overlayMode,dragDivider,pinch;
    Paint ink=new Paint(Paint.FILTER_BITMAP_FLAG);
    ScaleGestureDetector scale;GestureDetector gestures;
    CanvasView(){
@@ -215,6 +249,17 @@ final class Viewer {
    }
    public boolean onTouchEvent(MotionEvent e){
      if(editing&&cropper!=null)return cropper.touch(e);
+     if(other!=null&&overlayMode){
+       int action=e.getActionMasked();
+       if(action==MotionEvent.ACTION_DOWN)dragDivider=Math.abs(e.getX()-getWidth()*divider)<a.dp(24);
+       if(e.getPointerCount()>1)dragDivider=false;
+       if(dragDivider){
+         if(action==MotionEvent.ACTION_MOVE||action==MotionEvent.ACTION_UP)
+           compareSlider.setProgress(Math.round(1000*e.getX()/Math.max(1,getWidth())));
+         if(action==MotionEvent.ACTION_UP||action==MotionEvent.ACTION_CANCEL)dragDivider=false;
+         if(action!=MotionEvent.ACTION_DOWN)return true;
+       }
+     }
      if(e.getAction()==0)pinch=false;
      scale.onTouchEvent(e);gestures.onTouchEvent(e);return true;
    }
@@ -240,8 +285,16 @@ final class Viewer {
        loadPixels(wanted);
        if(pixels!=null)c.drawBitmap(pixels,null,new RectF(left+tile.left*scale,top+tile.top*scale,left+tile.right*scale,top+tile.bottom*scale),ink);
      }else if(other==null){drawPhoto(c,one,0,w);if(editing&&cropper!=null)cropper.overlay(c);}
-     else if(!split){drawPhoto(c,one,0,w/2);drawPhoto(c,two,w/2,w/2);}
-     else{drawPhoto(c,one,0,w);c.save();c.clipRect(w*divider,0,w,getHeight());drawPhoto(c,two,0,w);c.restore();c.drawRect(w*divider-2,0,w*divider+2,getHeight(),ink);}
+     else if(!overlayMode){drawPhoto(c,one,0,w/2);drawPhoto(c,two,w/2,w/2);}
+     else{
+       float x=w*divider,y=getHeight()/2f;
+       c.save();c.clipRect(0,0,x,getHeight());drawPhoto(c,one,0,w);c.restore();
+       c.save();c.clipRect(x,0,w,getHeight());drawPhoto(c,two,0,w);c.restore();
+       ink.setColor(BG);c.drawRect(x-a.dp(2),0,x+a.dp(2),getHeight(),ink);
+       ink.setColor(MINT);c.drawRect(x-a.dp(1),0,x+a.dp(1),getHeight(),ink);
+       c.drawCircle(x,y,a.dp(14),ink);ink.setColor(BG);ink.setTextAlign(Paint.Align.CENTER);
+       ink.setTextSize(a.dp(19));c.drawText("↔",x,y+a.dp(6),ink);
+     }
    }
  }
  static class Change implements SeekBar.OnSeekBarChangeListener {
