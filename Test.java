@@ -63,6 +63,11 @@ class Test {
  assert !Decisions.compatible(true,"Pictures/");
  assert !Decisions.compatible(false,"Movies/");
  assert !Decisions.compatible(false,"Pictures/../secret/");
+ assert Logic.skip(1000,-30000,300000)==0;
+ assert Logic.skip(30000,30000,45000)==45000;
+ assert Logic.skip(Integer.MAX_VALUE-1,10000,Integer.MAX_VALUE)==Integer.MAX_VALUE;
+ assert Logic.skip(11000,-10000,20000)==1000;
+ assert Logic.validRange(250,750,1000)&&!Logic.validRange(500,999,1000)&&!Logic.validRange(0,1500,1000);
  System.out.println("Passed");
  }
  static java.io.InputStream stream(byte[] bytes){return new java.io.ByteArrayInputStream(bytes);

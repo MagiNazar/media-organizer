@@ -39,6 +39,7 @@ public class Main extends Activity {
  GridView list;
  Rounds rounds;
  Dialog preview;
+ Viewer viewer;
  Review review;
  void show(View v){frame.removeAllViews();frame.addView(v);}
  void reset(){
@@ -180,7 +181,7 @@ public class Main extends Activity {
    controller.setSystemBarsAppearance(BG==0xfff4faf8?mask:0,mask);
  }
  public void onConfigurationChanged(android.content.res.Configuration config){
-   super.onConfigurationChanged(config);if(theme==0&&rounds==null&&review==null&&preview==null){colors();if(page==3)options();else library();}
+   super.onConfigurationChanged(config);if(viewer!=null)viewer.rotate(config.orientation);if(theme==0&&rounds==null&&review==null&&preview==null){colors();if(page==3)options();else library();}
  }
  TextView btn(String t,Runnable r){return button(t,v->r.run());}
  TextView primary(String t,Runnable r){TextView b=btn(t,r);b.setBackground(bg(MINT));b.setTextColor(BG);return b;}

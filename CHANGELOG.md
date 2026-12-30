@@ -4,6 +4,13 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.5.0 alpha · 2026-12-29
+
+- Center viewer buttons and add separate 10- and 30-second jumps on either side of Play.
+- Enter fullscreen on landscape rotation and restore controls in portrait.
+- Add draggable image cropping and keyframe-based video trimming with a selection preview. Save edited copies after explicit confirmation without replacing originals.
+- Add Android emulator checks with generated photos and video.
+
 ## 0.4.1 alpha · 2026-12-29
 
 - Delay system bar styling until the root view attaches, fixing a startup crash on affected devices.

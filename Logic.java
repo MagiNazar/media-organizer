@@ -1,6 +1,9 @@
 package app.nazar.media.preview;
 import java.util.Locale;
 class Logic {
+ static int skip(int pos,int delta,int duration){return (int)Math.max(0,Math.min((long)duration,(long)pos+delta));}
+ static boolean validRange(int start,int end,int duration){return start>=0&&end<=duration&&end-start>=500;}
+
  static String size(long n){
    int u=0; double v=n;
    while(v>=1000 && u<4){u++;v/=1000;}

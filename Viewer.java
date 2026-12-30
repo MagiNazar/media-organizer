@@ -19,31 +19,83 @@ final class Viewer {
  float speed=1;
  TextView time,rate,play;
  SeekBar seek;
+ TextView expand;
+ LinearLayout decisions,tools;
+ boolean landscape,editing,saving;
+ CanvasView canvas;
+ LinearLayout centered(){
+   LinearLayout row=a.box(true);row.setGravity(Gravity.CENTER);controls.addView(row);return row;
+ }
+ void cell(LinearLayout row,TextView t){
+   t.setPadding(0,0,0,0);t.setTextSize(13);t.setGravity(Gravity.CENTER);a.flex(row,t);
+ }
+ void rotate(int orientation){
+   boolean next=orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
+   if(next==landscape)return;
+   landscape=next;
+   if(video!=null&&!editing)fullscreen(next);
+ }
+ void fullscreen(boolean value){
+   full=value;expand.setText(full?"Exit full":"Full");
+   root.setPadding(full?0:a.dp(10),full?0:a.dp(32),full?0:a.dp(10),full?0:a.dp(30));
+   WindowInsetsController bars=root.getWindowInsetsController();
+   if(bars!=null){
+     bars.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+     if(full)bars.hide(WindowInsets.Type.systemBars());else bars.show(WindowInsets.Type.navigationBars());
+   }
+   visible(!full);
+ }
+ void editor(boolean start){
+   editing=start;handler.removeCallbacks(hide);
+   if(video!=null){video.pause();fullscreen(!start&&landscape);}
+   if(canvas!=null){canvas.zoom=1;canvas.dx=canvas.dy=0;canvas.invalidate();}
+   head.setVisibility(start||full?8:0);
+   if(decisions!=null)decisions.setVisibility(start||full?8:0);
+   tools.setVisibility(start?0:8);
+   if(start)controls.setVisibility(0);
+   for(int i=0;i<controls.getChildCount();i++){
+     View v=controls.getChildAt(i);
+     if(v!=tools&&v!=decisions)v.setVisibility(start?8:0);
+   }
+ }
+ void startEdit(){
+   if(saving||editing)return;
+   if(item.video&&player==null||!item.video&&canvas.one==null){a.note("Wait for the preview to load");return;}
+   tools.removeAllViews();
+   if(item.video)new MediaEdit(this).trim();else new MediaEdit(this).crop();
+ }
+
  final Handler handler=new Handler(Looper.getMainLooper());
  Viewer(Main a){this.a=a;}
  void open(Item x,Item y){
    item=x;other=y;
    dialog=new Dialog(a,android.R.style.Theme_Material_NoActionBar_Fullscreen);
-   a.preview=dialog;dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
+   a.preview=dialog;a.viewer=this;dialog.getWindow().addFlags(WindowManager.LayoutParams.FLAG_SECURE);
    root=a.box(false);root.setBackgroundColor(BG);root.setPadding(a.dp(10),a.dp(40),a.dp(10),a.dp(36));
    head=a.box(true);root.addView(head);
    TextView name=a.label(x.name,15,WHITE);name.setSingleLine();name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);a.flex(head,name);
+   if(y==null)head.addView(a.btn(x.video?"Trim":"Crop",this::startEdit));
    head.addView(a.btn("Info",()->info(x)));head.addView(a.btn("Done",dialog::dismiss));
    controls=a.box(false);
    if(x.video)movie();else photo();
    if(a.rounds==null&&y==null){
-     LinearLayout row=a.strip(controls);
+     LinearLayout row=decisions=centered();
      if(a.left)row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
      String[] names={"Keep","Discard","Favorite","Later"};
      for(int i:new int[]{0,2,3,1}){
-       int k=i;row.addView(a.btn(names[i],()->{if(a.decide(Collections.singletonList(x),k,"")){dialog.dismiss();a.refresh();}}));
+       int k=i;cell(row,a.btn(names[i],()->{if(a.decide(Collections.singletonList(x),k,"")){dialog.dismiss();a.refresh();}}));
      }
-     row.addView(a.btn("Folder / more",()->{dialog.dismiss();a.choices(Collections.singletonList(x));}));
-     row.addView(a.btn("Undo",()->{a.undo();dialog.dismiss();a.refresh();}));
+     cell(row,a.btn("More",()->{dialog.dismiss();a.choices(Collections.singletonList(x));}));
+     cell(row,a.btn("Undo",()->{a.undo();dialog.dismiss();a.refresh();}));
    }
+   tools=a.box(false);tools.setVisibility(8);controls.addView(tools);
    root.addView(controls);dialog.setContentView(root);
-   dialog.setOnDismissListener(d->{handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog)a.preview=null;});
-   dialog.show();
+   dialog.setOnDismissListener(d->{handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog){a.preview=null;a.viewer=null;}});
+   dialog.setOnKeyListener((d,k,e)->{
+     if(k!=KeyEvent.KEYCODE_BACK||!editing)return false;
+     if(e.getAction()==KeyEvent.ACTION_UP&&!saving)editor(false);return true;
+   });
+   dialog.show();root.post(()->{if(dialog.isShowing())rotate(a.getResources().getConfiguration().orientation);});
  }
  final Map<Item,String> sizes=new HashMap<>();
  void info(Item x){
@@ -54,7 +106,7 @@ final class Viewer {
  void photo(){
    TextView hint=a.label("Reduced preview · Original unchanged · Tap for details",13,MINT);
    hint.setVisibility(View.GONE);root.addView(hint);
-   CanvasView canvas=new CanvasView();a.flex(root,canvas);
+   canvas=new CanvasView();a.flex(root,canvas);
    if(other!=null){
      LinearLayout row=a.box(true);controls.addView(row);
      a.flex(row,a.btn("Side by side",()->{canvas.split=false;canvas.invalidate();}));
@@ -85,6 +137,7 @@ final class Viewer {
    });
  }
  class CanvasView extends View {
+   MediaEdit cropper;
    Bitmap one,two;float zoom=1,dx,dy,divider=.5f;boolean split,pinch;
    Paint ink=new Paint(Paint.FILTER_BITMAP_FLAG);
    ScaleGestureDetector scale;GestureDetector gestures;
@@ -107,6 +160,7 @@ final class Viewer {
      });
    }
    public boolean onTouchEvent(MotionEvent e){
+     if(editing&&cropper!=null)return cropper.touch(e);
      if(e.getAction()==0)pinch=false;
      scale.onTouchEvent(e);gestures.onTouchEvent(e);return true;
    }
@@ -120,7 +174,7 @@ final class Viewer {
    }
    protected void onDraw(Canvas c){
      float w=getWidth();
-     if(other==null)drawPhoto(c,one,0,w);
+     if(other==null){drawPhoto(c,one,0,w);if(editing&&cropper!=null)cropper.overlay(c);}
      else if(!split){drawPhoto(c,one,0,w/2);drawPhoto(c,two,w/2,w/2);}
      else{drawPhoto(c,one,0,w);c.save();c.clipRect(w*divider,0,w,getHeight());drawPhoto(c,two,0,w);c.restore();c.drawRect(w*divider-2,0,w*divider+2,getHeight(),ink);}
    }
@@ -130,10 +184,11 @@ final class Viewer {
    public void onStartTrackingTouch(SeekBar b){}
    public void onStopTrackingTouch(SeekBar b){}
  }
- final Runnable hide=()->{if(video.isPlaying())visible(false);};
+ final Runnable hide=()->{if(!editing&&video.isPlaying())visible(false);};
  void visible(boolean show){
+   if(decisions!=null)decisions.setVisibility(full||editing?8:0);
    hidden=!show;head.setVisibility(show&&!full?0:8);controls.setVisibility(show?0:8);
-   handler.removeCallbacks(hide);if(show)handler.postDelayed(hide,3800);
+   handler.removeCallbacks(hide);if(show&&!editing)handler.postDelayed(hide,3800);
  }
  void toggle(){
    if(player==null)return;
@@ -147,22 +202,25 @@ final class Viewer {
    visible(true);
  }
  void jump(int delta){
-   if(player!=null)video.seekTo(Math.max(0,Math.min(video.getDuration(),video.getCurrentPosition()+delta)));visible(true);
+   if(player!=null)video.seekTo(Logic.skip(video.getCurrentPosition(),delta,video.getDuration()));visible(true);
  }
  String stamp(int ms){return String.format(Locale.US,"%d:%02d",ms/60000,ms/1000%60);}
  void movie(){
    video=new VideoView(a);FrameLayout area=new FrameLayout(a);area.setBackgroundColor(Color.BLACK);
    area.addView(video,new FrameLayout.LayoutParams(-1,-1,Gravity.CENTER));a.flex(root,area);
-   seek=new SeekBar(a);controls.addView(seek);time=a.label("",13,MUTE);controls.addView(time);
+   seek=new SeekBar(a);controls.addView(seek);time=a.label("",13,MUTE);time.setGravity(Gravity.CENTER);controls.addView(time);
    seek.setOnSeekBarChangeListener(new Change(){public void onProgressChanged(SeekBar b,int n,boolean user){if(user&&player!=null){video.seekTo(n);visible(true);}}});
-   LinearLayout row=a.strip(controls);if(a.left)row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
-   row.addView(a.btn("−10s",()->jump(-10000)));play=a.btn("Play",this::toggle);row.addView(play);row.addView(a.btn("+10s",()->jump(10000)));
+   LinearLayout transport=centered();
+   cell(transport,a.btn("−30s",()->jump(-30000)));cell(transport,a.btn("−10s",()->jump(-10000)));
+   play=a.btn("Play",this::toggle);play.setBackground(a.bg(CARD));cell(transport,play);
+   cell(transport,a.btn("+10s",()->jump(10000)));cell(transport,a.btn("+30s",()->jump(30000)));
+   LinearLayout row=centered();if(a.left)row.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
    rate=a.btn("1×",()->{
      String[] speeds={"0.25","0.5","0.75","1","1.25","1.5","2","2.5","3"};
      new AlertDialog.Builder(a).setItems(speeds,(d,i)->speed(Float.parseFloat(speeds[i]))).show();
-   });row.addView(rate);
-   row.addView(a.button("Mute",v->{if(player!=null){muted=!muted;float n=muted?0:1;player.setVolume(n,n);((TextView)v).setText(muted?"Unmute":"Mute");visible(true);}}));
-   row.addView(a.button("Full",v->{full=!full;((TextView)v).setText(full?"Exit full":"Full");root.setPadding(0,full?0:a.dp(40),0,full?0:a.dp(36));visible(!full);}));
+   });cell(row,rate);
+   cell(row,a.button("Mute",v->{if(player!=null){muted=!muted;float n=muted?0:1;player.setVolume(n,n);((TextView)v).setText(muted?"Unmute":"Mute");visible(true);}}));
+   expand=a.btn("Full",()->fullscreen(!full));cell(row,expand);
    GestureDetector taps=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
      public boolean onDown(MotionEvent e){return true;}
      public boolean onSingleTapConfirmed(MotionEvent e){if(hidden)visible(true);else toggle();return true;}
@@ -173,9 +231,9 @@ final class Viewer {
      public boolean onScale(ScaleGestureDetector d){float s=Math.max(1,Math.min(4,video.getScaleX()*d.getScaleFactor()));video.setScaleX(s);video.setScaleY(s);return true;}
    });
    View touch=new View(a);area.addView(touch,-1,-1);
-   touch.setOnTouchListener((v,e)->{pinch.onTouchEvent(e);taps.onTouchEvent(e);if(held&&(e.getAction()==1||e.getAction()==3)){held=false;speed(speed);}return true;});
+   touch.setOnTouchListener((v,e)->{if(editing)return true;pinch.onTouchEvent(e);taps.onTouchEvent(e);if(held&&(e.getAction()==1||e.getAction()==3)){held=false;speed(speed);}return true;});
    video.setOnErrorListener((m,w,e)->{player=null;a.note("Cannot play this video");visible(true);return true;});
-   video.setOnCompletionListener(m->visible(true));
+   video.setOnCompletionListener(m->{if(!editing)visible(true);});
    video.setOnPreparedListener(m->{player=m;seek.setMax(video.getDuration());video.seekTo(1);});
    video.setVideoURI(item.uri);
    handler.post(new Runnable(){public void run(){

@@ -1,6 +1,6 @@
 # Media Organizer
 
-**Android alpha · 0.4.1 · Working title**  
+**Android alpha · 0.5.0 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
 Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **Heavy Hitters** for your ten largest videos, or **On This Day** for photos and videos from past years. Keeping everything still counts as a completed review.
@@ -26,7 +26,15 @@ Start **First Steps** before granting access. The tutorial uses illustrated samp
 
 ## Playback and comparison
 
-Tap to play or pause. Double-tap the left or right half to skip ten seconds. Hold during playback for temporary 2× speed. The control strip scrolls to reveal mute and fullscreen. Playback speed support varies by codec and device. Rotate the device for landscape.
+Tap a video to play or pause. The centered buttons jump 10 or 30 seconds in either direction. Double-tapping the left or right half still skips ten seconds. Hold during playback for temporary 2× speed. Rotate to landscape for fullscreen and back to portrait for regular controls. With rotation locked, use Full. Tap once to reveal hidden controls.
+
+### Save an edited copy
+
+Open a single image and choose **Crop**. Drag the corners to resize or drag inside to move the selection. Save copy creates a static PNG in Pictures/Media Organizer. The crop is decoded from the source with a 12 MP and 4,096-pixel output limit. Animation and original metadata are not preserved.
+
+For video, seek to a starting point and choose **Trim**. Adjust the upper slider for the start and the lower one for the end. Preview the selection, then check the actual times in the save dialog. This mode copies encoded samples into Movies/Media Organizer as MP4. The start snaps forward to a video keyframe. The final boundary depends on encoded sample timing. Only the first video and audio tracks are included. Some formats cannot be remuxed. Check exports before sharing or deleting originals.
+
+Both editors save immediately after confirmation, outside the review queue. Originals remain unchanged. New copies take extra space and may require reopening the app to appear.
 
 For two photos, try **Zoom together** or drag the reveal slider. The viewer caps large decodes at 4,096 pixels per side and 12 megapixels for single images or 6 megapixels per photo in comparisons. Check originals separately for fine details.
 
