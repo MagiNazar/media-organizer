@@ -1,5 +1,7 @@
 # Media Organizer
 
+![Android 11+](https://img.shields.io/badge/Android-11%2B-176B68) [![Latest release including prereleases](https://img.shields.io/github/v/release/MagiNazar/media-organizer?include_prereleases&sort=date&color=385A85)](https://github.com/MagiNazar/media-organizer/releases) [![Android preview workflow](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml)
+
 **Android alpha · 0.6.0 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
@@ -45,6 +47,14 @@ Saving preferences and Keep IDs is off by default. The app has no internet permi
 Return from Recents to resume the in-memory session. Screen previews are protected. Finishing, renewing media access, or Android reclaiming the process can clear pending choices. One choice per file is supported. Review lets you approve whole categories or inspect 25 entries per page. Android approvals are requested in batches of up to 100 per action. Clear a pending protection before discarding. Protected files can appear in comparisons. Existing Android favorites are protected and must be unfavorited separately in a compatible gallery. Approved favorites use Android’s media flag. Gallery providers may differ.
 
 Moves and copies target compatible folders on primary shared storage under Pictures, Movies or DCIM. Use **Create folder** beside All folders to prepare a destination before selecting files. It is pinned in compatible Move and Copy menus for the session. If the device blocks empty folders, add a destination to try on the first transfer. Gallery apps may hide empty folders. Known name conflicts are skipped. Limited access can hide existing files, and the provider may rename or reject conflicts. Review results in your gallery. Trash may still occupy storage. Forgetting decisions never reverses gallery changes.
+
+## Engineering highlights
+
+- **Finding lookalikes on the phone.** [Similarity.java](Similarity.java) compares brightness patterns and colors from 8 × 8 thumbnails. A rolling window of 4,096 candidates bounds memory use, so photos far apart in the scan can miss each other.
+- **Inspecting large photos.** [The viewer](Viewer.java) starts with a scaled preview. Full detail reads the visible region at original resolution as you pan. [The editor](MediaEdit.java) writes crops and clips to separate files.
+- **Continuous integration and delivery (CI/CD).** [GitHub Actions](.github/workflows/android.yml) builds the APK and runs [UI tests](viewer_test.py) on an Android 15 emulator with generated media. The tests reopen a photo after an app switch and decode exported images and videos. Designated builds publish the tested APK to GitHub Releases only after those checks pass.
+
+I use AI assistants for implementation, debugging and documentation. I test trial builds on my phone and use those results to guide changes and add regression tests.
 
 ## Build and test
 
