@@ -306,6 +306,7 @@ public class Main extends Activity {
      ArrayList<String> dirs=new ArrayList<>(paths);dirs.add(0,"All folders");
      new AlertDialog.Builder(this).setItems(dirs.toArray(new String[0]),(d,i)->{folder=i==0?"":dirs.get(i);selected.clear();library();}).show();
    }));
+   tools.addView(btn("Create folder",()->Folders.create(this)));
    tools.addView(btn(grid?"List":"Grid",()->{grid=!grid;persist();library();}));
    shown.clear();for(Item x:all)if((folder.isEmpty()||folder.equals(x.path))&&(filter==4?locked(x):match(filter,x.video,x.path+x.name)))shown.add(x);
    l.addView(label(shown.size()+" files  ·  "+(can(true)&&can(false)?"Largest first":"Limited access")+"  ·  Hold to select",13,MUTE));

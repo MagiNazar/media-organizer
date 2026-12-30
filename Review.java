@@ -15,13 +15,14 @@ final class Review {
  final ArrayList<Item> batch=new ArrayList<>();
  final ArrayDeque<Item> todo=new ArrayDeque<>();
  boolean finished;
- int group=-1,applied,failed;
+ int group=-1,applied,failed,offset;
+ static final int PAGE=25;
  Review(Main a){this.a=a;}
  void show(){
    LinearLayout root=a.box(false);a.show(root);
    root.addView(a.label("Review session",24,WHITE));
    LinearLayout body=a.scroll(root);
-   body.addView(a.label("Tap a category to inspect files. Uncheck to skip. Later and session-only Keeps expire on finish.",14,MUTE));
+   body.addView(a.label("Confirm whole groups below, or tap a group to inspect files. Unchecked choices are dropped at finish. Later and session-only Keeps expire on finish.",14,MUTE));
    long bytes=0;int count=0;
    for(int k:new int[]{TRASH,STAR,MOVE,COPY,KEEP,LATER}){
      ArrayList<Item> items=new ArrayList<>();
@@ -32,13 +33,23 @@ final class Review {
      int kind=k;LinearLayout row=a.box(true);body.addView(row);
      CheckBox cb=new CheckBox(a);cb.setContentDescription("Include "+names[k]);cb.setChecked(!omitted.contains(k));
      cb.setOnClickListener(v->{if(!omitted.remove(kind))omitted.add(kind);show();});row.addView(cb);
-     a.flex(row,a.btn(names[k]+"  ·  "+items.size()+(group==k?"  ▴":"  ▾"),()->{group=group==kind?-1:kind;show();}));
-     if(group==k)for(Item x:items){
+     a.flex(row,a.btn(names[k]+"  ·  "+items.size()+(group==k?"  ▴":"  ▾"),()->{group=group==kind?-1:kind;offset=0;show();}));
+     if(group==k){
+       offset=Math.min(offset,((items.size()-1)/PAGE)*PAGE);
+       int limit=Math.min(items.size(),offset+PAGE);
+       if(items.size()>PAGE){
+         LinearLayout pages=a.box(true);body.addView(pages);
+         if(offset>0)pages.addView(a.btn("Previous",()->{offset-=PAGE;show();}));
+         a.flex(pages,a.label((offset+1)+"–"+limit+" of "+items.size(),14,WHITE));
+         if(limit<items.size())pages.addView(a.btn("Next",()->{offset+=PAGE;show();}));
+       }
+       for(Item x:items.subList(offset,limit)){
        LinearLayout file=a.box(true);body.addView(file);CheckBox box=new CheckBox(a);
        box.setContentDescription("Include "+x.name);box.setChecked(included(x));box.setEnabled(!omitted.contains(k));
        box.setOnClickListener(v->{if(!skipped.remove(x))skipped.add(x);show();});file.addView(box);
        a.flex(file,a.btn(x.name+" · "+size(x.bytes)+"\n"+x.path+"  "+a.plan.entries.get(x).path,()->a.preview(x)));
        file.addView(a.btn("Edit",()->a.choices(Collections.singletonList(x))));
+       }
      }
    }
    body.addView(a.label(count+" selected  ·  "+size(bytes)+" queued for Trash",16,WHITE));

@@ -11,6 +11,45 @@ import static app.nazar.media.preview.Main.*;
 import static app.nazar.media.preview.Decisions.*;
 
 final class Folders {
+ static void create(Main a){
+   LinearLayout panel=a.box(false);panel.setPadding(a.dp(20),0,a.dp(20),0);
+   String[] roots={"DCIM/","Pictures/","Movies/"};
+   Spinner parents=new Spinner(a);
+   parents.setAdapter(new ArrayAdapter<>(a,android.R.layout.simple_spinner_dropdown_item,
+     new String[]{"DCIM  ·  Photos and videos","Pictures  ·  Photos","Movies  ·  Videos"}));
+   panel.addView(parents);
+   EditText name=new EditText(a);name.setSingleLine();name.setHint("Folder name");panel.addView(name);
+   TextView help=new TextView(a);
+   help.setText("Creates an empty folder now. Find it under Move or Copy. If Android blocks empty folders, you can set it up for the first transfer instead.");
+   panel.addView(help);
+   AlertDialog dlg=new AlertDialog.Builder(a).setTitle("Create folder").setView(panel)
+     .setPositiveButton("Create",null).setNegativeButton("Cancel",null).show();
+   dlg.getButton(-1).setOnClickListener(v->{
+     String leaf=name.getText().toString();
+     if(!validFolder(leaf)||leaf.contains("..")){name.setError("Use 1–80 characters without slashes, double dots or outer spaces.");return;}
+     String path=roots[parents.getSelectedItemPosition()]+leaf+"/";
+     File target=new File(android.os.Environment.getExternalStorageDirectory(),path);
+     dlg.getButton(-1).setEnabled(false);
+     a.worker.execute(()->{
+       boolean made=false,exists=false;
+       try{made=target.mkdirs();exists=target.isDirectory();}catch(SecurityException ignored){}
+       final boolean created=made,ready=made||exists;
+       a.runOnUiThread(()->{
+         if(!dlg.isShowing()||a.isDestroyed())return;
+         dlg.dismiss();
+         if(ready)register(a,path,created?"Folder created":"Existing folder ready");
+         else new AlertDialog.Builder(a).setTitle("Folder not created")
+           .setMessage("Use "+path+" as a destination? Android will try creating it when you confirm a move or copy.")
+           .setPositiveButton("Add destination",(d,i)->register(a,path,"Destination ready for first transfer"))
+           .setNegativeButton("Cancel",null).show();
+       });
+     });
+   });
+ }
+ static void register(Main a,String path,String message){
+   a.pins.add(path);a.persist();
+   a.note(message+" · "+path+"\nPinned for "+(a.saveFolders?"future sessions":"this session")+" in Move and Copy.");
+ }
  static void pick(Main a, Collection<Item> items, Consumer<String> accept){
    LinkedHashSet<String> dirs=new LinkedHashSet<>(a.pins);
    dirs.addAll(a.recent);dirs.addAll(Arrays.asList("Pictures/","Movies/","DCIM/"));
