@@ -41,15 +41,36 @@ public class Main extends Activity {
  Dialog preview;
  Viewer viewer;
  Review review;
+ Tutorial tutorial;
+ TextView storageText;
+ ProgressBar storageBar;
+ int access=-1;
+ boolean refreshAccess;
+ int grants(){return (can(true)?1:0)|(can(false)?2:0)|(partial()?4:0);}
+ void storage(){
+   if(storageText==null)return;
+   java.io.File volume=Environment.getDataDirectory();
+   long free=volume.getUsableSpace(),total=volume.getTotalSpace();
+   if(total<=0){storageText.setText("Storage unavailable");storageBar.setVisibility(8);return;}
+   double pct=100d*free/total;
+   String status=pct<10?"Very low":pct<20?"Low":"Available";
+   storageText.setText(String.format(Locale.getDefault(),"%.1f / %.1f GB free\n%.1f%%  ·  %s",free/1e9,total/1e9,pct,status));
+   storageBar.setVisibility(0);
+   storageBar.setProgress((int)Math.round(pct*10));
+   storageBar.setProgressTintList(android.content.res.ColorStateList.valueOf(pct<10?0xffe85347:pct<20?0xffdf9516:MINT));
+ }
  void show(View v){frame.removeAllViews();frame.addView(v);}
  void reset(){
-   gen++;if(preview!=null)preview.dismiss();
+   gen++;tutorial=null;if(preview!=null)preview.dismiss();
    if(rounds!=null)rounds.close();
    all.clear();shown.clear();chosen.clear();plan.clear();selected.clear();review=null;
    loaded=false;busy=false;folder="";filter=0;frame.removeAllViews();list=null;
    restore();
  }
- protected void onStop(){if(!external){reset();nav.setVisibility(View.VISIBLE);nav.setEnabled(true);}super.onStop();}
+ protected void onPause(){
+   if(viewer!=null)viewer.pauseForSwitch();
+   super.onPause();
+ }
   int dp(int n){return Math.round(getResources().getDisplayMetrics().density*n);}
  GradientDrawable bg(int color){GradientDrawable g=new GradientDrawable();g.setColor(color);g.setCornerRadius(dp(14));return g;}
  LinearLayout box(boolean horiz){
@@ -89,14 +110,22 @@ public class Main extends Activity {
    if(can(true)&&can(false)){settings();return;}
    String[] p=Build.VERSION.SDK_INT>=34?new String[]{READ_MEDIA_VIDEO,READ_MEDIA_IMAGES,READ_MEDIA_VISUAL_USER_SELECTED}:
      Build.VERSION.SDK_INT>=33?new String[]{READ_MEDIA_IMAGES,READ_MEDIA_VIDEO}:new String[]{READ_EXTERNAL_STORAGE};
-   requestPermissions(p,1);
+   refreshAccess=true;requestPermissions(p,1);
  }
- void settings(){startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
+ void settings(){refreshAccess=true;startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+getPackageName())));}
  public void onRequestPermissionsResult(int r,String[] p,int[] g){
    super.onRequestPermissionsResult(r,p,g);
    if(!available())new AlertDialog.Builder(this).setMessage("To see local photos and videos, allow media access under Permissions.").setPositiveButton("Settings",(d,i)->settings()).setNegativeButton("Close",null).show();
  }
- protected void onResume(){super.onResume();if(!external&&!busy&&(!loaded||!available()))scan();}
+ protected void onResume(){
+   super.onResume();
+   if(external)return;
+   int now=grants();
+   if(access!=now||refreshAccess){
+     if(access!=-1){reset();nav.setVisibility(View.VISIBLE);nav.setEnabled(true);}
+     access=now;refreshAccess=false;scan();
+   }else storage();
+ }
  protected void onDestroy(){gen++;worker.shutdownNow();thumbs.shutdownNow();super.onDestroy();}
  void scan(){
    final int ticket=++gen;
@@ -112,7 +141,7 @@ public class Main extends Activity {
        runOnUiThread(()->{
          if(gen!=ticket)return;
          all=found;busy=false;
-         if(page==0)library();
+         if(page==0&&tutorial==null)library();
        });
      }catch(Exception e){runOnUiThread(()->{if(gen==ticket){busy=false;loaded=false;library();note("Scan failed. Check access and reopen.");}});}
    });
@@ -181,13 +210,14 @@ public class Main extends Activity {
    controller.setSystemBarsAppearance(BG==0xfff4faf8?mask:0,mask);
  }
  public void onConfigurationChanged(android.content.res.Configuration config){
-   super.onConfigurationChanged(config);if(viewer!=null)viewer.rotate(config.orientation);if(theme==0&&rounds==null&&review==null&&preview==null){colors();if(page==3)options();else library();}
+   super.onConfigurationChanged(config);if(viewer!=null)viewer.rotate(config.orientation);if(theme==0&&tutorial==null&&rounds==null&&review==null&&preview==null){colors();if(page==3)options();else library();}
  }
  TextView btn(String t,Runnable r){return button(t,v->r.run());}
  TextView primary(String t,Runnable r){TextView b=btn(t,r);b.setBackground(bg(MINT));b.setTextColor(BG);return b;}
  LinearLayout strip(LinearLayout l){HorizontalScrollView s=new HorizontalScrollView(this);LinearLayout b=box(true);s.addView(b);l.addView(s);return b;}
  LinearLayout scroll(LinearLayout l){ScrollView s=new ScrollView(this);LinearLayout b=box(false);s.addView(b);flex(l,s);return b;}
  void navigate(int i){
+   tutorial=null;
    if(external)return;
    if(rounds!=null)rounds.close();
    review=null;selected.clear();
@@ -204,6 +234,7 @@ public class Main extends Activity {
  void end(){navigate(2);}
  public void onBackPressed(){
    if(external)return;
+   if(tutorial!=null){tutorial.back();return;}
    if(review!=null&&review.finished){review.quit();return;}
    if(rounds!=null){rounds.back();return;}
    if(page!=0||!selected.isEmpty()){navigate(0);return;}
@@ -222,13 +253,15 @@ public class Main extends Activity {
    toggle(l,"Haptics",haptics,b->haptics=b);toggle(l,"Quest sounds",sound,b->sound=b);
    l.addView(btn("Thumbnail size  ·  "+thumb+" dp",()->{thumb=thumb==84?126:thumb==126?60:84;persist();options();}));
    l.addView(btn("Swipe distance  ·  "+sensitivity+" dp",()->{sensitivity=sensitivity==68?96:sensitivity==96?42:68;persist();options();}));
-   l.addView(label("Privacy  /  "+(remember&&saveStyle&&saveFolders?"Local memory":remember||saveStyle||saveFolders?"Custom":"Strict"),18,MINT));
-   l.addView(label("Off by default. Enabling memory stores the selected details on this device. Switching off removes their saved copies. Gallery changes survive.",14,MUTE));
-   l.addView(btn("Strict · clear saved options and IDs",()->{remember=saveStyle=saveFolders=false;keeps.clear();pins.clear();recent.clear();persist();options();}));
-   l.addView(btn("Local memory · enable all three",()->{remember=saveStyle=saveFolders=true;persist();options();}));
-   toggle(l,"Remember confirmed Keep IDs",remember,b->{remember=b;if(!b)keeps.clear();options();});
-   toggle(l,"Remember appearance and controls",saveStyle,b->{saveStyle=b;options();});
-   toggle(l,"Remember pinned and recent paths",saveFolders,b->{saveFolders=b;if(!b){pins.clear();recent.clear();}options();});
+   l.addView(label("Privacy",20,MINT));
+   l.addView(label("Photos and videos stay on your device. No uploads or tracking.",15,WHITE));
+   l.addView(label("Switch apps and return through Recents. Your screen is hidden there. Pending choices stay in memory until you finish, change access or Android closes the app.",14,MUTE));
+   l.addView(label("Remember on this device",17,MINT));
+   l.addView(label("All three switches start off. Turn one on to save that information between sessions. Turning it off erases the saved information. Changes already made to your gallery remain.",14,MUTE));
+   toggle(l,"Confirmed Keeps (file IDs only)",remember,b->{remember=b;if(!b)keeps.clear();});
+   toggle(l,"Appearance and controls",saveStyle,b->saveStyle=b);
+   toggle(l,"Pinned and recent folder paths",saveFolders,b->{saveFolders=b;if(!b){pins.clear();recent.clear();}});
+   l.addView(btn("Turn all off and erase saved preferences",()->new AlertDialog.Builder(this).setMessage("Remove saved Keeps, folder paths and settings? Pending choices and gallery files stay unchanged.").setPositiveButton("Erase",(d,i)->{remember=saveStyle=saveFolders=false;keeps.clear();pins.clear();recent.clear();persist();options();}).setNegativeButton("Cancel",null).show()));
    l.addView(btn("Forget all decisions",()->new AlertDialog.Builder(this).setMessage("Clear saved Keep IDs and all pending choices? Gallery changes remain.").setPositiveButton("Forget",(d,i)->{keeps.clear();plan.clear();chosen.clear();persist();options();}).setNegativeButton("Cancel",null).show()));
    l.addView(btn("Media access",this::permissions));l.addView(btn("Replay First Steps",()->new Tutorial(this).start()));
  }
@@ -257,9 +290,12 @@ public class Main extends Activity {
  }
  void library(){
    tabs(0);LinearLayout l=box(false);show(l);
-   LinearLayout head=box(true);flex(head,label(size(Environment.getDataDirectory().getUsableSpace())+" free",21,WHITE));
+   LinearLayout head=box(true),meter=box(false);flex(head,meter);
+   storageText=label("",15,WHITE);meter.addView(storageText);
+   storageBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
+   storageBar.setMax(1000);meter.addView(storageBar,-1,dp(12));storage();
    head.addView(btn("Undo",()->{undo();refresh();}));head.addView(btn("End",this::end));l.addView(head);
-   l.addView(btn("First Steps  ·  Practice with samples",()->new Tutorial(this).start()));
+   l.addView(btn("First Steps  ·  Try 3 photos",()->new Tutorial(this).start()));
    if(!available()){l.addView(label("Practice first or grant access to browse local media.",16,MUTE));l.addView(primary("Choose media access",this::permissions));return;}
    if(busy){l.addView(label("Reading media…",16,MUTE));return;}
    LinearLayout bar=strip(l);String[] names={"All","Videos","Photos","Screenshots","Protected"};

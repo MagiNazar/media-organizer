@@ -14,6 +14,13 @@ final class Viewer {
  Item item,other;
  LinearLayout root,controls,head;
  VideoView video;
+ int resumeAt=1;
+ void pauseForSwitch(){
+   if(video!=null&&player!=null){
+     resumeAt=Math.max(1,video.getCurrentPosition());
+     video.pause();visible(true);
+   }
+ }
  MediaPlayer player;
  boolean muted,held,hidden,full;
  float speed=1;
@@ -53,6 +60,8 @@ final class Viewer {
    if(decisions!=null)decisions.setVisibility(start||full?8:0);
    tools.setVisibility(start?0:8);
    if(start)controls.setVisibility(0);
+   if(canvas!=null&&canvas.detail)canvas.toggleDetail();
+   if(quality!=null)quality.setVisibility(start||!reduced?8:0);
    for(int i=0;i<controls.getChildCount();i++){
      View v=controls.getChildAt(i);
      if(v!=tools&&v!=decisions)v.setVisibility(start?8:0);
@@ -90,7 +99,7 @@ final class Viewer {
    }
    tools=a.box(false);tools.setVisibility(8);controls.addView(tools);
    root.addView(controls);dialog.setContentView(root);
-   dialog.setOnDismissListener(d->{handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog){a.preview=null;a.viewer=null;}});
+   dialog.setOnDismissListener(d->{if(canvas!=null)canvas.generation++;handler.removeCallbacksAndMessages(null);if(video!=null)video.stopPlayback();if(a.preview==dialog){a.preview=null;a.viewer=null;}});
    dialog.setOnKeyListener((d,k,e)->{
      if(k!=KeyEvent.KEYCODE_BACK||!editing)return false;
      if(e.getAction()==KeyEvent.ACTION_UP&&!saving)editor(false);return true;
@@ -100,11 +109,13 @@ final class Viewer {
  final Map<Item,String> sizes=new HashMap<>();
  void info(Item x){
    String details=sizes.getOrDefault(x,"Original  "+x.width+" × "+x.height);
-   if(!x.video)details+="\n\nTo save memory, previews are limited to 4,096 pixels per side and "+(other==null?"12 MP for one photo.":"6 MP per photo when comparing.")+" Zooming can look soft. Your original is unchanged.";
+   if(!x.video)details+="\n\nTo save memory, previews are limited to 4,096 pixels per side and "+(other==null?"12 MP for one photo.":"6 MP per photo when comparing.")+" For reduced images, open one photo and tap Full detail to inspect original pixels. Your original is unchanged.";
    new AlertDialog.Builder(a).setTitle(x.name).setMessage(x.path+"\n"+Logic.size(x.bytes)+" · "+new Date(x.time)+"\n"+details+(a.locked(x)?"\nProtected":"")).setPositiveButton("OK",null).show();
  }
+ TextView quality;
+ boolean reduced;
  void photo(){
-   TextView hint=a.label("Reduced preview · Original unchanged · Tap for details",13,MINT);
+   TextView hint=quality=other==null?a.btn("Full detail",()->canvas.toggleDetail()):a.label("Reduced previews · Open a single photo for full detail",13,MINT);
    hint.setVisibility(View.GONE);root.addView(hint);
    canvas=new CanvasView();a.flex(root,canvas);
    if(other!=null){
@@ -129,26 +140,59 @@ final class Viewer {
          a.runOnUiThread(()->{if(dialog.isShowing()){
            sizes.put(x,"Original  "+original[0]+" × "+original[1]+"\nPreview  "+bitmap.getWidth()+" × "+bitmap.getHeight());
            if(bitmap.getWidth()<original[0]||bitmap.getHeight()<original[1]){
-             hint.setVisibility(View.VISIBLE);hint.setOnClickListener(v->info(x));
+             reduced=true;
+             if(other==null){canvas.ow=original[0];canvas.oh=original[1];}
+             if(!editing)hint.setVisibility(View.VISIBLE);
            }
            if(x==item)canvas.one=bitmap;else canvas.two=bitmap;canvas.invalidate();}});
-       }catch(Exception e){a.runOnUiThread(()->a.note("Cannot open image"));}
+       }catch(Exception|OutOfMemoryError e){a.runOnUiThread(()->a.note("Cannot open image"));}
      }
    });
  }
  class CanvasView extends View {
    MediaEdit cropper;
+   int ow,oh,generation;
+   boolean detail;
+   Rect tile;
+   Bitmap pixels;
+   float nativeZoom(){return Math.max(1f,Math.max(ow/(float)Math.max(1,getWidth()),oh/(float)Math.max(1,getHeight())));}
+   void toggleDetail(){
+     generation++;detail=!detail;pixels=null;tile=null;
+     zoom=detail?nativeZoom():1;dx=dy=0;
+     quality.setText(detail?"Loading original…":"Full detail");
+     invalidate();
+   }
+   void loadPixels(Rect wanted){
+     if(wanted.equals(tile))return;
+     tile=wanted;int token=++generation;
+     postDelayed(()->{
+       if(token!=generation||!dialog.isShowing())return;
+       quality.setText("Loading original…");
+       a.thumbs.execute(()->{
+         try{
+           Bitmap result=ImageDecoder.decodeBitmap(ImageDecoder.createSource(a.getContentResolver(),item.uri),
+             (decoder,info,src)->decoder.setCrop(wanted));
+           a.runOnUiThread(()->{
+             if(token!=generation||!dialog.isShowing())return;
+             pixels=result;quality.setText("Full detail  ·  Back to preview");invalidate();
+           });
+         }catch(Exception|OutOfMemoryError error){a.runOnUiThread(()->{
+           if(token==generation&&dialog.isShowing()){toggleDetail();a.note("Could not load original pixels. Showing preview.");}
+         });}
+       });
+     },110);
+   }
    Bitmap one,two;float zoom=1,dx,dy,divider=.5f;boolean split,pinch;
    Paint ink=new Paint(Paint.FILTER_BITMAP_FLAG);
    ScaleGestureDetector scale;GestureDetector gestures;
    CanvasView(){
      super(a);ink.setColor(MINT);
      scale=new ScaleGestureDetector(a,new ScaleGestureDetector.SimpleOnScaleGestureListener(){
-       public boolean onScale(ScaleGestureDetector d){pinch=true;zoom=Math.max(1,Math.min(12,zoom*d.getScaleFactor()));invalidate();return true;}
+       public boolean onScale(ScaleGestureDetector d){pinch=true;zoom=detail?Math.max(nativeZoom(),Math.min(nativeZoom()*6,zoom*d.getScaleFactor())):Math.max(1,Math.min(12,zoom*d.getScaleFactor()));invalidate();return true;}
      });
      gestures=new GestureDetector(a,new GestureDetector.SimpleOnGestureListener(){
        public boolean onDown(MotionEvent e){return true;}
-       public boolean onDoubleTap(MotionEvent e){zoom=zoom==1?3:1;dx=dy=0;invalidate();return true;}
+       public boolean onDoubleTap(MotionEvent e){zoom=detail?(zoom>nativeZoom()?nativeZoom():nativeZoom()*2):(zoom==1?3:1);dx=dy=0;invalidate();return true;}
        public boolean onScroll(MotionEvent e,MotionEvent f,float x,float y){
          if(!scale.isInProgress()&&zoom>1){dx-=x;dy-=y;invalidate();}return true;
        }
@@ -174,7 +218,18 @@ final class Viewer {
    }
    protected void onDraw(Canvas c){
      float w=getWidth();
-     if(other==null){drawPhoto(c,one,0,w);if(editing&&cropper!=null)cropper.overlay(c);}
+     if(detail&&w>0&&getHeight()>0){
+       float scale=Math.max(1,zoom/nativeZoom()),h=getHeight();
+       float mx=Math.max(0,(ow*scale-w)/2),my=Math.max(0,(oh*scale-h)/2);
+       dx=Math.max(-mx,Math.min(mx,dx));dy=Math.max(-my,Math.min(my,dy));
+       float left=(w-ow*scale)/2+dx,top=(h-oh*scale)/2+dy;
+       c.drawBitmap(one,null,new RectF(left,top,left+ow*scale,top+oh*scale),ink);
+       Rect wanted=new Rect(Math.max(0,(int)(-left/scale)),Math.max(0,(int)(-top/scale)),
+         Math.min(ow,(int)Math.ceil((w-left)/scale)),Math.min(oh,(int)Math.ceil((h-top)/scale)));
+       if(!wanted.equals(tile))pixels=null;
+       loadPixels(wanted);
+       if(pixels!=null)c.drawBitmap(pixels,null,new RectF(left+tile.left*scale,top+tile.top*scale,left+tile.right*scale,top+tile.bottom*scale),ink);
+     }else if(other==null){drawPhoto(c,one,0,w);if(editing&&cropper!=null)cropper.overlay(c);}
      else if(!split){drawPhoto(c,one,0,w/2);drawPhoto(c,two,w/2,w/2);}
      else{drawPhoto(c,one,0,w);c.save();c.clipRect(w*divider,0,w,getHeight());drawPhoto(c,two,0,w);c.restore();c.drawRect(w*divider-2,0,w*divider+2,getHeight(),ink);}
    }
@@ -234,7 +289,7 @@ final class Viewer {
    touch.setOnTouchListener((v,e)->{if(editing)return true;pinch.onTouchEvent(e);taps.onTouchEvent(e);if(held&&(e.getAction()==1||e.getAction()==3)){held=false;speed(speed);}return true;});
    video.setOnErrorListener((m,w,e)->{player=null;a.note("Cannot play this video");visible(true);return true;});
    video.setOnCompletionListener(m->{if(!editing)visible(true);});
-   video.setOnPreparedListener(m->{player=m;seek.setMax(video.getDuration());video.seekTo(1);});
+   video.setOnPreparedListener(m->{player=m;seek.setMax(video.getDuration());video.seekTo(resumeAt);if(muted)m.setVolume(0,0);if(speed!=1)speed(speed);});
    video.setVideoURI(item.uri);
    handler.post(new Runnable(){public void run(){
      if(player!=null){int n=video.getCurrentPosition();if(!seek.isPressed())seek.setProgress(n);

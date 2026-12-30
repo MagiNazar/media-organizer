@@ -1,6 +1,6 @@
 # Media Organizer
 
-**Android alpha · 0.5.0 · Working title**  
+**Android alpha · 0.6.0 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
 Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **Heavy Hitters** for your ten largest videos, or **On This Day** for photos and videos from past years. Keeping everything still counts as a completed review.
@@ -17,7 +17,7 @@ Lookalikes scans accessible, unqueued photos newest first. It compares small 8 �
 
 ## First session
 
-Start **First Steps** before granting access. The tutorial uses illustrated sample cards and simulates decisions. Give the app access to a few disposable copies for real device tests.
+Start **First Steps** before granting access. Swipe or tap through three illustrated samples, undo a choice and uncheck items in a practice review. The free-space meter shows the Android data volume in decimal GB. It turns amber below 20% free and red below 10%. Give the app access to a few disposable copies for real device tests.
 
 - **Library** — Tap a photo to zoom, swipe to browse, or hold a tile to select several files. Open Actions to choose a destination, protect an item or queue it for disposal. A selection by itself never requests Trash.
 - **Discover** — In ordinary rounds, swipe right for Keep, left for Discard, up for Favorite and down for Later. In Sort It Out, assign destinations or Later to all four directions before sorting photos.
@@ -36,13 +36,13 @@ For video, seek to a starting point and choose **Trim**. Adjust the upper slider
 
 Both editors save immediately after confirmation, outside the review queue. Originals remain unchanged. New copies take extra space and may require reopening the app to appear.
 
-For two photos, try **Zoom together** or drag the reveal slider. The viewer caps large decodes at 4,096 pixels per side and 12 megapixels for single images or 6 megapixels per photo in comparisons. Check originals separately for fine details.
+For two photos, try **Zoom together** or drag the reveal slider. Initial previews cap large decodes at 4,096 pixels per side and 12 megapixels for single images or 6 megapixels per photo in comparisons. On a reduced single photo, tap **Full detail** to inspect the visible region at original resolution. Drag to pan, pinch to magnify, then tap **Back to preview**. This does not change crop export limits.
 
 ## Privacy and changes
 
-Strict mode is the default. The app has no internet permission, account, telemetry or persistent thumbnail index. Local memory is optional. The three settings independently save confirmed Keep IDs, controls and appearance, or pinned and recent folder paths in private app preferences. Switching them off clears those saved values. Android manages its permission records, media index and caches.
+Saving preferences and Keep IDs is off by default. The app has no internet permission, account, telemetry or persistent thumbnail index. Local memory is optional. The three settings independently save confirmed Keep IDs, controls and appearance, or pinned and recent folder paths in private app preferences. Switching them off clears those saved values. Android manages its permission records, media index and caches.
 
-Pending choices live in memory until you finish or Android stops the activity outside of approved operations. One choice per file is supported. Clear a pending protection before discarding. Protected files can appear in comparisons. Existing Android favorites are protected and must be unfavorited separately in a compatible gallery. Approved favorites use Android’s media flag. Gallery providers may differ.
+Return from Recents to resume the in-memory session. Screen previews are protected. Finishing, renewing media access, or Android reclaiming the process can clear pending choices. One choice per file is supported. Clear a pending protection before discarding. Protected files can appear in comparisons. Existing Android favorites are protected and must be unfavorited separately in a compatible gallery. Approved favorites use Android’s media flag. Gallery providers may differ.
 
 Moves and copies target compatible folders on primary shared storage under Pictures, Movies or DCIM. A new subfolder is requested when the first file is placed there. Known name conflicts are skipped. Limited access can hide existing files, and the provider may rename or reject conflicts. Review results in your gallery. Trash may still occupy storage. Forgetting decisions never reverses gallery changes.
 
@@ -62,4 +62,4 @@ The first build creates a local test key. Keep private.p12 and private.txt out o
 
 ### Device checks still needed
 
-Use test copies on Android 11 or later. Try limited photo access, a lightly edited copy, a different photo with a similar layout and a byte-identical copy. Verify swap, Undo, cancellation of the system Trash prompt and session clearing after backgrounding. Report issues without attaching private media.
+Use test copies on Android 11 or later. Try limited photo access, a lightly edited copy, a different photo with a similar layout and a byte-identical copy. Verify swap, Undo, cancellation of the system Trash prompt and session continuity across app switches. Report issues without attaching private media.

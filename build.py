@@ -21,7 +21,7 @@ if not (keys/'private.p12').exists():
  import secrets
  P('private.txt').write_text(secrets.token_hex(24))
  run('keytool','-genkeypair','-alias','preview','-keyalg','RSA','-keysize','3072','-validity','10000','-dname','CN=Media Organizer Preview','-keystore','private.p12','-storepass:file','private.txt')
-out='MediaOrganizer-0.5.0.apk'
+out='MediaOrganizer-0.6.0.apk'
 java('apksigner','sign','--ks',keys/'private.p12','--ks-pass','file:'+str(keys/'private.txt'),'--out',out,b/'aligned.apk')
 java('apksigner','verify','--verbose',out)
 run(bt/'aapt.exe','dump','badging',out)

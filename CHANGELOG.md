@@ -4,6 +4,15 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.6.0 alpha · 2026-12-29
+
+- Resume from Recents with the viewer and pending choices in memory. Pause video when switching away. Keep screen capture protection.
+- Replace the tutorial quiz with three sample cards, free swipes, Undo and a practice review.
+- Show available and total storage, free percentage and a color-coded bar.
+- Replace the redundant photo details link with original-resolution inspection on reduced single images.
+- Explain optional local storage and what happens when a session ends.
+
+
 - Publish designated Android trials as directly downloadable APKs on GitHub Releases after emulator tests pass.
 
 ## 0.5.0 alpha · 2026-12-29
