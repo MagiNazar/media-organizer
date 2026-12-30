@@ -16,10 +16,10 @@ final class Tutorial {
  final boolean[] include={true,true,true};
  final Bitmap[] cards=new Bitmap[3];
  int count;
- boolean reviewing;
+ boolean reviewing,completed;
  Tutorial(Main a){this.a=a;}
  void exit(){a.navigate(a.page==3?3:0);}
- void back(){if(reviewing){reviewing=false;start();}else exit();}
+ void back(){if(completed){exit();return;}if(reviewing){reviewing=false;start();}else exit();}
  void choose(int k){
    if(count>=3)return;
    include[count]=true;decisions[count++]=k;start();
@@ -101,8 +101,43 @@ final class Tutorial {
    body.addView(a.label("Trash can still use space. Crops and trimmed clips save separately as soon as you confirm Save copy.",15,MUTE));
    root.addView(a.btn("Back to cards",this::back));
    root.addView(a.primary("Finish practice",()->{
-     a.hidePractice();exit();a.note("Practice complete. Try Quick Draw in Quests to sort your own photos.");
+     a.hidePractice();completed=true;offerQuests();
    }));
+ }
+ void suggest(LinearLayout body,String name,String hint,int mode){
+   LinearLayout card=a.box(false);card.setPadding(a.dp(16),a.dp(12),a.dp(16),a.dp(12));
+   card.setBackground(a.bg(CARD));card.setFocusable(true);
+   TextView title=a.label(name,18,MINT);title.setTypeface(Typeface.DEFAULT_BOLD);
+   card.addView(title);card.addView(a.label(hint,15,WHITE));
+   card.setOnClickListener(v->{a.navigate(1);a.rounds.start(mode,name);});
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=a.dp(10);body.addView(card,p);
+ }
+ void offerQuests(){
+   LinearLayout root=a.box(false);a.show(root);
+   LinearLayout body=a.scroll(root);
+   body.addView(a.label("Practice complete",16,MINT));
+   body.addView(a.label("Try a quest?",26,WHITE));
+   if(!a.available()){
+     body.addView(a.label("Quick Draw gives you two minutes to sort your own photos and videos. Choose what the app can access to see available quests.",16,MUTE));
+     body.addView(a.primary("Choose media access",()->{a.navigate(0);a.questsAfterAccess=true;a.permissions();}));
+   }else if(a.busy){
+     body.addView(a.label("Checking your library for quests…",16,MUTE));
+   }else{
+     int eligible=0,videos=0,photos=0;
+     for(Item x:a.all)if(!a.locked(x)&&a.plan.kind(x)<0){
+       eligible++;if(x.video)videos++;else photos++;
+       if(videos>=1&&photos>=2)break;
+     }
+     if(eligible>0){
+       body.addView(a.label("These rounds use your library. Review your choices before anything moves to Trash.",15,MUTE));
+       suggest(body,"Quick Draw","Swipe through shuffled photos and videos for two minutes.",1);
+       if(videos>0)suggest(body,"Heavy Hitters","Start with your largest videos.",0);
+       if(photos>=2)suggest(body,"Lookalikes","Compare similar photos side by side.",13);
+       else if(eligible>1)suggest(body,"Memory Roulette","Revisit up to 20 random files at your own pace.",5);
+     }else body.addView(a.label("There are no unreviewed files available. You can choose a quest later from the Quests tab.",16,MUTE));
+     body.addView(a.btn("See all quests",()->a.navigate(1)));
+   }
+   root.addView(a.btn("Not now",this::exit));
  }
  Bitmap sample(int index){boolean sunset=index==0;
    Bitmap b=Bitmap.createBitmap(480,540,Bitmap.Config.ARGB_8888);Canvas c=new Canvas(b);Paint p=new Paint(1);

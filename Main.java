@@ -45,7 +45,7 @@ public class Main extends Activity {
  TextView storageText;
  ProgressBar storageBar;
  int access=-1;
- boolean refreshAccess;
+ boolean refreshAccess,questsAfterAccess;
  int grants(){return (can(true)?1:0)|(can(false)?2:0)|(partial()?4:0);}
  void storage(){
    if(storageText==null)return;
@@ -142,7 +142,7 @@ public class Main extends Activity {
    int now=grants();
    if(access!=now||refreshAccess){
      if(access!=-1){reset();nav.setVisibility(View.VISIBLE);nav.setEnabled(true);}
-     access=now;refreshAccess=false;scan();
+     access=now;refreshAccess=false;if(now==0)questsAfterAccess=false;scan();
    }else storage();
  }
  protected void onDestroy(){gen++;worker.shutdownNow();thumbs.shutdownNow();super.onDestroy();}
@@ -160,9 +160,12 @@ public class Main extends Activity {
        runOnUiThread(()->{
          if(gen!=ticket)return;
          all=found;busy=false;
-         if(page==0&&tutorial==null)library();
+         if(questsAfterAccess){questsAfterAccess=false;if(page==0&&tutorial==null){navigate(1);return;}}
+         if(tutorial!=null&&tutorial.completed)tutorial.offerQuests();
+         else if(page==0&&tutorial==null)library();
+         else if(page==1&&rounds!=null&&rounds.mode==-1)rounds.menu();
        });
-     }catch(Exception e){runOnUiThread(()->{if(gen==ticket){busy=false;loaded=false;library();note("Scan failed. Check access and reopen.");}});}
+     }catch(Exception e){runOnUiThread(()->{if(gen==ticket){busy=false;loaded=false;questsAfterAccess=false;navigate(0);note("Scan failed. Check access and reopen.");}});}
    });
  }
   void read(ArrayList<Item> dst,boolean video,int ticket){

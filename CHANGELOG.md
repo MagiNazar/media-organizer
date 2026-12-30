@@ -4,6 +4,10 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.7.1 alpha · 2026-12-29
+
+- Offer optional quests after practice. Start a suggested round, browse all quests or choose Not now. If media access is missing, explain why it is needed before asking.
+
 ## 0.7.0 alpha · 2026-12-29
 
 - Rename Discover to Quests and explain each round. Sort It Out now shows all four swipe assignments together and previews them before sorting.
