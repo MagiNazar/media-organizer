@@ -8,7 +8,7 @@ def tree():
     shell('uiautomator','dump','/sdcard/window.xml')
     return ET.fromstring(adb('exec-out','cat','/sdcard/window.xml'))
 def find(text):
-    for _ in range(3):
+    for _ in range(5):
         ui=tree()
         if any(n.get('text')=="Pixel Launcher isn't responding" for n in ui.iter('node')):
             wait=next(n for n in ui.iter('node') if n.get('text')=='Wait')
@@ -53,7 +53,9 @@ for media,fixture in [('images','sample.jpg'),('video','sample.mp4')]:
         time.sleep(1)
     else:raise AssertionError(listing[-1000:])
 shell('am','start' ,'-S','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
+find('sample.jpg')
 tap('First Steps  ·  Try 3 photos')
+find('Keep')
 directions={n.get('content-desc') for n in tree().iter('node')}
 assert {'Keep, swipe right','Discard, swipe left','Later, swipe down','Favorite, swipe up'}<=directions,directions
 tap('Keep')
@@ -71,6 +73,7 @@ find('Sunset ridge  ·  Keep')
 tap('Close')
 tap('Finish practice')
 tap('Create folder')
+find('Create')
 field=next(n for n in tree().iter('node') if n.get('class')=='android.widget.EditText')
 x,y,u,v=map(int,re.findall(r'\d+',field.get('bounds')))
 shell('input','tap',str((x+u)//2),str((y+v)//2))
