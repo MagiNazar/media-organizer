@@ -43,11 +43,15 @@ for fixture in ['sample.jpg','sample.mp4']:
     dest='/sdcard/DCIM/'+fixture
     adb('push',fixture,dest)
     shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+dest)
-for _ in range(30):
-    listing=shell('content','query','--uri','content://media/external/file','--projection','_display_name:media_type')
-    if 'sample.jpg' in listing and 'sample.mp4' in listing:break
-    time.sleep(1)
-else:raise AssertionError(listing[-1000:])
+for media,fixture in [('images','sample.jpg'),('video','sample.mp4')]:
+    for attempt in range(30):
+        listing=shell('content','query','--uri','content://media/external_primary/'+media+'/media',
+                      '--projection','_display_name','--where',"'is_trashed=0 AND is_pending=0'")
+        if fixture in listing:break
+        if attempt%5==0:
+            shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file:///sdcard/DCIM/'+fixture)
+        time.sleep(1)
+    else:raise AssertionError(listing[-1000:])
 shell('am','start' ,'-S','-W','-a','android.intent.action.MAIN','-c','android.intent.category.LAUNCHER','-f','0x10200000','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
 tap('First Steps  ·  Try 3 photos')
 directions={n.get('content-desc') for n in tree().iter('node')}
