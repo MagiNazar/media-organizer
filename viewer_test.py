@@ -37,8 +37,12 @@ for fixture in ['sample.jpg','sample.mp4']:
     dest='/sdcard/DCIM/'+fixture
     adb('push',fixture,dest)
     shell('am','broadcast','-a','android.intent.action.MEDIA_SCANNER_SCAN_FILE','-d','file://'+dest)
-time.sleep(3)
-shell('am','start','-S','-W','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
+for _ in range(30):
+    listing=shell('content','query','--uri','content://media/external/file','--projection','_display_name:media_type')
+    if 'sample.jpg' in listing and 'sample.mp4' in listing:break
+    time.sleep(1)
+else:raise AssertionError(listing[-1000:])
+shell('am','start' ,'-S','-W','-n','app.nazar.media.trial/app.nazar.media.preview.Main')
 tap('sample.jpg')
 tap('Crop')
 tap('Save copy')
