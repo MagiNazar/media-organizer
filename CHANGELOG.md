@@ -4,6 +4,8 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+- Publish designated Android trials as directly downloadable APKs on GitHub Releases after emulator tests pass.
+
 ## 0.5.0 alpha · 2026-12-29
 
 - Center viewer buttons and add separate 10- and 30-second jumps on either side of Play.

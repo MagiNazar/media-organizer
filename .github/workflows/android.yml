@@ -3,6 +3,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      publish_trial:
+        description: Publish the tested APK as a public prerelease
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -80,3 +85,27 @@ jobs:
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=640x480 -frames:v 1 sample.jpg
           ffmpeg -loglevel error -f lavfi -i testsrc2=size=320x240:rate=24 -f lavfi -i sine=frequency=440 -t 40 -c:v libx264 -g 24 -bf 0 -pix_fmt yuv420p -c:a aac sample.mp4
           python viewer_test.py
+
+  release:
+    needs: [preview, launch]
+    if: github.ref == 'refs/heads/main' && (inputs.publish_trial || (github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release trial v')))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: MediaOrganizer-Trial
+      - name: Publish the tested APK as a GitHub prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          files=(MediaOrganizer-*.apk)
+          [[ ${#files[@]} == 1 && -f ${files[0]} && ${files[0]} =~ ^MediaOrganizer-([0-9]+\.[0-9]+\.[0-9]+)\.apk$ ]]
+          version=${BASH_REMATCH[1]}
+          asset="MediaOrganizer-Trial-$version.apk"
+          mv "${files[0]}" "$asset"
+          gh release create "trial-v$version" "$asset" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --prerelease --title "Media Organizer Trial v$version" \
+            --notes "Download $asset directly on Android. Each trial build has a fresh signing key. Finish any pending review before removing an older Trial. Uninstalling clears Trial settings and saved Keep selections. The regular app can stay installed."

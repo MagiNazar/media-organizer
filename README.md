@@ -48,7 +48,7 @@ Moves and copies target compatible folders on primary shared storage under Pictu
 
 ## Build and test
 
-The [Android preview workflow](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml) targets a separate Media Organizer Trial package. Successful runs publish a temporary APK artifact for 14 days. Each run generates a fresh key, so you may need to remove an earlier **Trial** before installing another. The regular app can stay installed. Both apps can modify the same media with permission.
+The [Android preview workflow](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml) targets a separate Media Organizer Trial package. Download trial APKs from [GitHub Releases](https://github.com/MagiNazar/media-organizer/releases) without signing in or extracting a ZIP. To publish a new version, start the main branch commit message with `Release trial v` or select **Publish the tested APK** when running the workflow on main. Only builds that pass the emulator checks can publish. Regular CI artifacts expire after 14 days. Each run generates a fresh key, so you may need to remove an earlier **Trial** before installing another. The regular app can stay installed. Both apps can modify the same media with permission.
 
 For the regular app on Windows, install Python 3, a JDK with javac, jar, java and keytool on PATH, and Android SDK platform 35 with Build Tools 35.0.0. Set ANDROID_HOME to the SDK folder.
 
