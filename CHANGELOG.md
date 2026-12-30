@@ -4,6 +4,13 @@ Record user-visible changes under Unreleased. Move them into a dated entry when 
 
 ## Unreleased
 
+## 0.7.0 alpha · 2026-12-29
+
+- Rename Discover to Quests and explain each round. Sort It Out now shows all four swipe assignments together and previews them before sorting.
+- Replace the sample map with Moonlit sail. Completing or dismissing First Steps saves a single local flag to hide the prompt. Replay remains available in Settings.
+- Center the storage readout and media filters, and explain which folder shortcuts can be remembered.
+- Show a filing cabinet for confirmed organization and a broom for approved Trash requests. Finish stays available and Android’s animation setting is respected.
+
 ## 0.6.1 alpha · 2026-12-29
 
 - Show bold, color-coded arrows directly above the action labels in First Steps and swipe rounds. Screen readers announce each direction.

@@ -56,44 +56,66 @@ class Rounds {
    ScrollView sc=new ScrollView(a);LinearLayout l=a.box(false);sc.addView(l);a.flex(panel,sc);return l;
  }
  void option(LinearLayout l,String name,String info,int id){
-   TextView v=btn(name+"  ·  "+info,()->start(id,name));
-   v.setGravity(Gravity.CENTER_VERTICAL);v.setBackground(a.bg(CARD));v.setPadding(dp(14),dp(10),dp(10),dp(10));
-   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);l.addView(v,p);
+   LinearLayout card=a.box(false);card.setBackground(a.bg(CARD));card.setPadding(dp(14),dp(6),dp(14),dp(6));
+   TextView heading=text(name,17,MINT);heading.setTypeface(Typeface.DEFAULT_BOLD);
+   card.addView(heading);card.addView(text(info,14,WHITE));card.setFocusable(true);
+   card.setOnClickListener(v->{if(id==14)sortSetup();else start(id,name);});
+   LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.bottomMargin=dp(7);l.addView(card,p);
  }
  void menu(){
    stop();mode=-1;summary=false;deck.clear();moves.clear();initial.clear();originals.clear();deadline=0;
-   base("Pick a quest");LinearLayout l=scroll();
-   l.addView(text("Every review counts. Nothing is removed here.",15,MUTE));
-   l.addView(btn("First Steps · Practice without permissions",()->new Tutorial(a).start()));
+   base("Quests");LinearLayout l=scroll();
+   l.addView(text("Pick a round. Tap End to review your choices before changing your gallery.",15,MUTE));
    if(a.busy||!a.available()){l.addView(btn("Go to library",()->a.navigate(0)));return;}
-   l.addView(btn("Sort It Out · Set up destinations",()->sortSetup(0)));
-   l.addView(text("QUICK START",12,MINT));
-   option(l,"Heavy Hitters","10 largest videos",0);
-   option(l,"Quick Draw","2 minutes, shuffled",1);
-   option(l,"Screenshot Cemetery","100 screenshots",2);
-   option(l,"The Purge","Review 1 GB",3);
-   option(l,"Lookalikes","Compare similar photos",13);
-   option(l,"Déjà Vu","Find exact copies",4);
-   l.addView(text("DISCOVER",12,MINT));
-   option(l,"Memory Roulette","20 surprises",5);
-   option(l,"On This Day","Past years",6);
-   option(l,"Time Traveler","A random month",7);
-   option(l,"Blast from the Past","50 oldest files",8);
-   option(l,"Buried Treasures","A shuffle from the oldest quarter",9);
-   option(l,"Then & Now","Oldest and newest photos",10);
-   option(l,"Best of the Bunch","Pick a winner from a photo burst",11);
-   option(l,"Swipe review","Current library filter",12);
-   l.addView(text("Keep protects from ordinary quests. Favorites and folder changes await review. Later lasts until exit.",14,MUTE));
+   l.addView(text("SORT AND CLEAN UP",12,MINT));
+   option(l,"Sort It Out","Choose folders, then swipe photos into them. Review moves before they happen.",14);
+   option(l,"Swipe review","Sort the files matching your current Library filters, one at a time.",12);
+   option(l,"Heavy Hitters","Review your 10 largest videos first.",0);
+   option(l,"Quick Draw","Sort shuffled photos and videos for two minutes.",1);
+   option(l,"Screenshot Cemetery","Review up to 100 screenshots, largest first.",2);
+   option(l,"The Purge","Review about 1 GB of your largest files. Keep as many as you like.",3);
+   l.addView(text("COMPARE",12,MINT));
+   option(l,"Lookalikes","Compare similar photos side by side. Keep both or queue one for Trash.",13);
+   option(l,"Déjà Vu","Find identical files and decide what to do with the extra copy.",4);
+   option(l,"Best of the Bunch","Pick a winner from photos taken within 30 seconds. All photos stay.",11);
+   option(l,"Then & Now","Compare your oldest and newest photos and review each one.",10);
+   l.addView(text("REDISCOVER",12,MINT));
+   option(l,"Memory Roulette","Revisit up to 20 random photos and videos.",5);
+   option(l,"On This Day","See what you captured on this date in past years.",6);
+   option(l,"Time Traveler","Review files from one randomly chosen month.",7);
+   option(l,"Blast from the Past","Start with your 50 oldest photos and videos.",8);
+   option(l,"Buried Treasures","Pick up to 20 random files from the oldest quarter of your library.",9);
    panel.addView(btn("Review session",a::end));
  }
- String[] paths=new String[4];
- void sortSetup(int i){
-   if(i==4){start(14,"Sort It Out");return;}
-   new AlertDialog.Builder(a).setTitle("Swipe "+new String[]{"right","left","up","down"}[i])
-    .setItems(new String[]{"Choose photo folder","Decide later"},(d,k)->{
-      if(k==1){paths[i]=null;sortSetup(i+1);}
-      else Folders.pick(a,Collections.singletonList(new Item()),path->{paths[i]=path;sortSetup(i+1);});
-    }).show();
+ final String[] paths=new String[4];
+ final String[] labels={"Right","Left","Up","Down"};
+ void sortSetup(){
+   mode=14;base("Sort It Out");LinearLayout l=scroll();
+   l.addView(text("Give each swipe a job",20,WHITE));
+   l.addView(text("Tap a direction to assign a folder. For example, swipe right to queue a move to Trips. Leave a direction on Later to set a photo aside for this session.",15,MUTE));
+   boolean ready=false;
+   for(int i=0;i<4;i++){
+     int k=i;ready|=paths[i]!=null;
+     LinearLayout row=a.box(true);row.setBackground(a.bg(CARD));
+     TextView arrow=text(labels[i],14,WHITE);a.swipeButton(arrow,i);arrow.setGravity(Gravity.CENTER);
+     row.addView(arrow,dp(80),-2);
+     TextView choice=text(direction(i),15,MINT);choice.setPadding(dp(10),0,dp(6),0);a.flex(row,choice);
+     row.addView(text("›",24,MUTE),dp(28),-2);row.setFocusable(true);
+     row.setOnClickListener(v->{
+       if(paths[k]==null)pickPath(k);
+       else new AlertDialog.Builder(a).setTitle("Swipe "+labels[k].toLowerCase(Locale.ROOT))
+         .setItems(new String[]{"Change folder","Set aside for later"},(d,j)->{
+           if(j==0)pickPath(k);else{paths[k]=null;sortSetup();}
+         }).show();
+     });
+     LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.topMargin=dp(6);l.addView(row,p);
+   }
+   l.addView(text("Photos only. Moves wait for confirmation in Review. Later leaves the original in place.",14,MUTE));
+   TextView go=a.primary(ready?"Start sorting":"Choose at least one folder",()->start(14,"Sort It Out"));
+   go.setEnabled(ready);go.setAlpha(ready?1:.55f);panel.addView(go);
+ }
+ void pickPath(int k){
+   Folders.pick(a,Collections.singletonList(new Item()),path->{paths[k]=path;sortSetup();});
  }
  String direction(int i){return paths[i]==null?"Later":paths[i];}
  LocalDate date(Item x){return Instant.ofEpochMilli(x.time).atZone(ZoneId.systemDefault()).toLocalDate();}
@@ -261,13 +283,18 @@ class Rounds {
    }else{
      LinearLayout tile=card(x,x.video?String.format(Locale.US,"▶  %d:%02d    ·    Tap to play",x.seconds/60,x.seconds%60):"PHOTO    ·    Tap to enlarge");
      a.flex(panel,tile);swipe(tile);
-     if(mode==14)panel.addView(text("Swipe or tap a destination",14,MUTE));
+     if(mode==14)panel.addView(text("Swipe or tap. Hold a button for the full path.",14,MUTE));
    }
    LinearLayout buttons=a.box(true);panel.addView(buttons);
    if(a.left)buttons.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
    if(mode==14){
-     LinearLayout line=a.strip(panel);
-     for(int i:new int[]{1,2,3,0}){int k=i;line.addView(btn(new String[]{"→ ","← ","↑ ","↓ "}[k]+direction(k),()->move(k)));}
+     for(int i:new int[]{1,3,2,0}){
+       int k=i;String path=paths[k];
+       String shortName=path==null?"Later":new File(path).getName();
+       TextView b=btn(shortName,()->move(k));a.swipeButton(b,k);b.setSingleLine();
+       b.setEllipsize(android.text.TextUtils.TruncateAt.END);b.setContentDescription(labels[k]+", "+direction(k));
+       b.setOnLongClickListener(v->{a.note(direction(k));return true;});a.flex(buttons,b);
+     }
    }
    else if(mode==11){a.flex(buttons,btn("Choose A",()->move(0)));a.flex(buttons,btn("Choose B",()->move(1)));}
    else if(mode==13){
@@ -335,7 +362,10 @@ class Rounds {
    TextView big=text(mode==11?n+" matchups":mode==13?n+" pairs reviewed":n+" reviewed",30,MINT);l.addView(big);
    big.setAlpha(0);big.setTranslationY(dp(10));big.animate().alpha(1).translationY(0).setDuration(350);
    if(n>0&&haptics)panel.performHapticFeedback(HapticFeedbackConstants.CONFIRM);
-   if(mode==14){l.addView(text("Folder choices are pending. Review before moving.",16,MINT));}
+   if(mode==14){
+     l.addView(text("Confirm moves in Review. Later leaves photos in place.",16,MINT));
+     for(int k=0;k<4;k++)if(counts[k]>0)l.addView(text(labels[k]+"  ·  "+direction(k)+"  ·  "+counts[k],15,WHITE));
+   }
    else if(mode==11){
      l.addView(text(n==goal()?"Your winner  ·  Both sides kept":"Current leader  ·  All files kept",16,WHITE));
      l.addView(card(deck.get(leader),"★  Session pick"),-1,dp(300));

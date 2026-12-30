@@ -6,7 +6,7 @@ import static app.nazar.media.preview.Main.*;
 
 final class Tutorial {
  final Main a;
- final String[] names={"Sunset ridge","Morning trail","Trail map"};
+ final String[] names={"Sunset ridge","Morning hills","Moonlit sail"};
  final String[] actions={"Keep","Discard","Favorite","Later"};
  final String[] results={"Protected for this session. To keep it protected next time, enable saved Keeps in Settings.",
    "Queued for Trash. Nothing is deleted yet. Undo brings this card back.",
@@ -101,7 +101,7 @@ final class Tutorial {
    body.addView(a.label("Trash can still use space. Crops and trimmed clips save separately as soon as you confirm Save copy.",15,MUTE));
    root.addView(a.btn("Back to cards",this::back));
    root.addView(a.primary("Finish practice",()->{
-     exit();a.note("Practice complete. Try Quick Draw in Discover to sort your own photos.");
+     a.hidePractice();exit();a.note("Practice complete. Try Quick Draw in Quests to sort your own photos.");
    }));
  }
  Bitmap sample(int index){boolean sunset=index==0;
@@ -111,6 +111,26 @@ final class Tutorial {
    for(int i=0;i<3;i++){p.setColor(new int[]{0xff426278,0xff254559,0xff163248}[i]);Path path=new Path();path.moveTo(0,540);
      for(int x=0;x<=480;x+=4)path.lineTo(x,(float)(323+i*66+53*Math.sin(i*2+x*.013)));
      path.lineTo(480,540);path.close();c.drawPath(path,p);}
-   if(index==2){p.setColor(0xfff8e7bf);c.drawRect(56,54,424,470,p);p.setColor(0xffb24d39);p.setStrokeWidth(9);for(int i=0;i<7;i++)c.drawLine(104+i*40,380-i*39,144+i*40,341-i*39,p);c.drawCircle(384,107,21,p);p.setTextSize(30);c.drawText("RIDGE TRAIL",90,130,p);}return b;
+   if(index==2){
+     p.setShader(new LinearGradient(0,0,0,540,new int[]{0xff12204d,0xff8569a7,0xffefafa5,0xff32547a,0xff0a2744},new float[]{0,.43f,.6f,.61f,1},Shader.TileMode.CLAMP));
+     c.drawRect(0,0,480,540,p);p.setShader(null);
+     java.util.Random rand=new java.util.Random(31);
+     p.setColor(0xfffdf1d4);
+     for(int i=0;i<52;i++)c.drawCircle(rand.nextInt(480),rand.nextInt(170),1+rand.nextFloat()*1.4f,p);
+     c.drawCircle(348,124,54,p);
+     for(int i=0;i<100;i++){
+       int y=335+rand.nextInt(195),x=rand.nextInt(480);
+       p.setColor(Math.abs(x-335)<40?0xaaffdaac:0x605c99bd);
+       c.drawRoundRect(x,y,x+rand.nextInt(36)+4,y+3,2,2,p);
+     }
+     p.setColor(0xff13243e);c.drawRect(181,141,187,373,p);
+     Path sail=new Path();sail.moveTo(176,153);sail.quadTo(75,220,62,346);sail.lineTo(176,333);sail.close();
+     p.setColor(0xffffeed0);c.drawPath(sail,p);
+     sail.reset();sail.moveTo(193,181);sail.lineTo(290,345);sail.lineTo(193,334);sail.close();
+     p.setColor(0xffffa077);c.drawPath(sail,p);
+     Path hull=new Path();hull.moveTo(47,360);hull.lineTo(314,360);hull.lineTo(270,399);hull.lineTo(77,399);hull.close();
+     p.setColor(0xff101e35);c.drawPath(hull,p);p.setColor(0xffeb9569);c.drawRect(53,365,302,370,p);
+   }
+   return b;
  }
 }

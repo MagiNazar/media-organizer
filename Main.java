@@ -246,7 +246,7 @@ public class Main extends Activity {
    if(i==3)options();
  }
  void tabs(int i){
-   page=i;nav.removeAllViews();String[] t={"Library","Discover","Review","Settings"};
+   page=i;nav.removeAllViews();String[] t={"Library","Quests","Review","Settings"};
    for(int k=0;k<4;k++){int j=k;TextView b=btn(t[j],()->navigate(j));b.setTextSize(13);b.setPadding(0,0,0,0);if(j==i)b.setBackground(bg(CARD));flex(nav,b);}
  }
 
@@ -279,10 +279,12 @@ public class Main extends Activity {
    l.addView(label("All three switches start off. Turn one on to save that information between sessions. Turning it off erases the saved information. Changes already made to your gallery remain.",14,MUTE));
    toggle(l,"Confirmed Keeps (file IDs only)",remember,b->{remember=b;if(!b)keeps.clear();});
    toggle(l,"Appearance and controls",saveStyle,b->saveStyle=b);
-   toggle(l,"Pinned and recent folder paths",saveFolders,b->{saveFolders=b;if(!b){pins.clear();recent.clear();}});
+   toggle(l,"Remember folder shortcuts",saveFolders,b->{saveFolders=b;if(!b){pins.clear();recent.clear();}});
+   l.addView(label("Keeps pinned folders and up to five recent Move or Copy destinations on this phone. Turn it off to forget the shortcuts. Your folders and files stay where they are.",14,MUTE));
    l.addView(btn("Turn all off and erase saved preferences",()->new AlertDialog.Builder(this).setMessage("Remove saved Keeps, folder paths and settings? Pending choices and gallery files stay unchanged.").setPositiveButton("Erase",(d,i)->{remember=saveStyle=saveFolders=false;keeps.clear();pins.clear();recent.clear();persist();options();}).setNegativeButton("Cancel",null).show()));
    l.addView(btn("Forget all decisions",()->new AlertDialog.Builder(this).setMessage("Clear saved Keep IDs and all pending choices? Gallery changes remain.").setPositiveButton("Forget",(d,i)->{keeps.clear();plan.clear();chosen.clear();persist();options();}).setNegativeButton("Cancel",null).show()));
    l.addView(btn("Media access",this::permissions));l.addView(btn("Replay First Steps",()->new Tutorial(this).start()));
+   l.addView(label("Finishing or dismissing First Steps saves one local setting to hide the prompt. Practice choices are never saved.",14,MUTE));
  }
  boolean locked(Item x){return x.favorite||keeps.contains(x.key)||plan.protectedItem(x);}
  boolean decide(Collection<Item> items,int kind,String path){
@@ -307,18 +309,30 @@ public class Main extends Activity {
      if(decide(items,i==6?-1:i,""))refresh();
    }).show();
  }
+ void hidePractice(){getSharedPreferences("onboarding",MODE_PRIVATE).edit().putBoolean("hidden",true).apply();}
+ boolean showPractice(){return !getSharedPreferences("onboarding",MODE_PRIVATE).getBoolean("hidden",false);}
  void library(){
    tabs(0);LinearLayout l=box(false);show(l);
    LinearLayout head=box(true),meter=box(false);flex(head,meter);
-   storageText=label("",15,WHITE);meter.addView(storageText);
+   storageText=label("",15,WHITE);storageText.setGravity(Gravity.CENTER);meter.addView(storageText);
    storageBar=new ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal);
    storageBar.setMax(1000);meter.addView(storageBar,-1,dp(12));storage();
    head.addView(btn("Undo",()->{undo();refresh();}));head.addView(btn("End",this::end));l.addView(head);
-   l.addView(btn("First Steps  ·  Try 3 photos",()->new Tutorial(this).start()));
-   if(!available()){l.addView(label("Practice first or grant access to browse local media.",16,MUTE));l.addView(primary("Choose media access",this::permissions));return;}
+   if(showPractice()){
+     LinearLayout prompt=box(true);l.addView(prompt);
+     flex(prompt,btn("First Steps  ·  Try 3 photos",()->new Tutorial(this).start()));
+     TextView close=btn("×",()->{hidePractice();prompt.setVisibility(View.GONE);});
+     close.setTextSize(24);close.setContentDescription("Dismiss First Steps");prompt.addView(close,dp(48),dp(48));
+   }
+   if(!available()){l.addView(label("Allow access to browse local media. Practice is available in Settings.",16,MUTE));l.addView(primary("Choose media access",this::permissions));return;}
    if(busy){l.addView(label("Reading media…",16,MUTE));return;}
-   LinearLayout bar=strip(l);String[] names={"All","Videos","Photos","Screenshots","Protected"};
-   for(int i=0;i<names.length;i++){int j=i;bar.addView(btn((filter==i?"✓ ":"")+names[i],()->{filter=j;selected.clear();library();}));}
+   LinearLayout bar=strip(l);bar.setGravity(Gravity.CENTER);
+   ((HorizontalScrollView)bar.getParent()).setFillViewport(true);
+   String[] names={"All","Videos","Photos","Screenshots","Protected"};
+   for(int i=0;i<names.length;i++){int j=i;TextView tab=btn(names[i],()->{filter=j;selected.clear();library();});
+     tab.setTextSize(13);tab.setPadding(dp(6),0,dp(6),0);tab.setMinWidth(dp(48));
+     if(filter==i){tab.setSelected(true);tab.setBackground(bg(CARD));tab.setTypeface(Typeface.DEFAULT_BOLD);}
+     bar.addView(tab);}
    LinearLayout tools=box(true);l.addView(tools);
    flex(tools,btn(folder.isEmpty()?"All folders ▾":folder,()->{
      TreeSet<String> paths=new TreeSet<>();for(Item x:all)paths.add(x.path);

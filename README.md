@@ -2,7 +2,7 @@
 
 ![Android 11+](https://img.shields.io/badge/Android-11%2B-176B68) [![Latest release including prereleases](https://img.shields.io/github/v/release/MagiNazar/media-organizer?include_prereleases&sort=date&color=385A85)](https://github.com/MagiNazar/media-organizer/releases) [![Android preview workflow](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml/badge.svg?branch=main)](https://github.com/MagiNazar/media-organizer/actions/workflows/android.yml)
 
-**Android alpha · 0.6.1 · Working title**  
+**Android alpha · 0.7.0 · Working title**  
 [Changelog](CHANGELOG.md) · [Build and test](#build-and-test)
 
 Give your camera roll two minutes. Try **Quick Draw** for a shuffled round, **Heavy Hitters** for your ten largest videos, or **On This Day** for photos and videos from past years. Keeping everything still counts as a completed review.
@@ -22,7 +22,7 @@ Lookalikes scans accessible, unqueued photos newest first. It compares small 8 �
 Start **First Steps** before granting access. Follow the arrows above the action labels or tap a button to sort three illustrated samples. Try Undo, then tap a thumbnail to enlarge it in practice review. Uncheck any choice to skip it. The free-space meter shows the Android data volume in decimal GB. It turns amber below 20% free and red below 10%. Give the app access to a few disposable copies for real device tests.
 
 - **Library** — Tap a photo to zoom, swipe to browse, or hold a tile to select several files. Open Actions to choose a destination, protect an item or queue it for disposal. A selection by itself never requests Trash.
-- **Discover** — In ordinary rounds, swipe right for Keep, left for Discard, up for Favorite and down for Later. In Sort It Out, assign destinations or Later to all four directions before sorting photos.
+- **Quests** — In ordinary rounds, swipe right for Keep, left for Discard, up for Favorite and down for Later. In Sort It Out, tap a direction and choose a folder. For example, assign Right to Trips and Up to Family. Other directions start on Later and leave photos in place. Confirm queued moves in Review.
 - **Review** — Tap End or Review, expand categories, edit individual decisions or uncheck changes. Confirm only the choices you want. Unchecked items drop out at the end. Android can request separate approvals. Canceling one category does not reverse other approved actions.
 - **Settings** — Choose system, light, dark or AMOLED colors, list or grid, thumbnail size, swipe sensitivity, handedness, haptics and quest sounds.
 
@@ -42,7 +42,7 @@ For two photos, try **Zoom together** or drag the reveal slider. Initial preview
 
 ## Privacy and changes
 
-Saving preferences and Keep IDs is off by default. The app has no internet permission, account, telemetry or persistent thumbnail index. Local memory is optional. The three settings independently save confirmed Keep IDs, controls and appearance, or pinned and recent folder paths in private app preferences. Switching them off clears those saved values. Android manages its permission records, media index and caches.
+Finishing First Steps or tapping × saves one local flag to hide the prompt. Replay it from Settings. Practice choices are never saved. Saving Keep IDs, folder shortcuts and controls is off by default. The app has no internet permission, account, telemetry or persistent thumbnail index. Local memory is optional. The three settings independently save confirmed Keep IDs, controls and appearance, or pinned folders and up to five recent Move or Copy destinations in private app preferences. Switching them off clears those saved values. Android manages its permission records, media index and caches.
 
 Return from Recents to resume the in-memory session. Screen previews are protected. Finishing, renewing media access, or Android reclaiming the process can clear pending choices. One choice per file is supported. Review lets you approve whole categories or inspect 25 entries per page. Android approvals are requested in batches of up to 100 per action. Clear a pending protection before discarding. Protected files can appear in comparisons. Existing Android favorites are protected and must be unfavorited separately in a compatible gallery. Approved favorites use Android’s media flag. Gallery providers may differ.
 

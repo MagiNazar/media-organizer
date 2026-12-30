@@ -14,7 +14,7 @@ final class Review {
  final Set<Item> skipped=new HashSet<>();
  final ArrayList<Item> batch=new ArrayList<>();
  final ArrayDeque<Item> todo=new ArrayDeque<>();
- boolean finished;
+ boolean finished,filing,sweeping;
  int group=-1,applied,failed,offset;
  static final int PAGE=25;
  Review(Main a){this.a=a;}
@@ -84,14 +84,16 @@ final class Review {
  }
  void next(){
    while(!todo.isEmpty()&&(a.plan.kind(todo.peek())==KEEP||a.plan.kind(todo.peek())==LATER)){
-     Item x=todo.remove();if(a.plan.kind(x)==KEEP&&a.remember)a.keeps.add(x.key);applied++;
+     Item x=todo.remove();if(a.plan.kind(x)==KEEP&&a.remember)a.keeps.add(x.key);if(a.plan.kind(x)==KEEP)filing=true;applied++;
    }
    a.persist();
    if(todo.isEmpty()){
      finished=true;a.external=false;a.plan.clear();a.chosen.clear();a.all.clear();a.shown.clear();batch.clear();skipped.clear();LinearLayout done=a.box(false);a.show(done);
-     done.addView(a.label("Session complete",26,WHITE));
-     done.addView(a.label(applied+" confirmed  ·  "+failed+" skipped, canceled or failed",16,MUTE));
-     done.addView(a.label("Check your gallery before emptying Trash. Session-only choices clear on exit.",14,MUTE));
+     LinearLayout result=a.scroll(done);
+     if(filing||sweeping)result.addView(new FinishArt(a,filing,sweeping),-1,a.dp(170));
+     result.addView(a.label("Session complete",26,WHITE));
+     result.addView(a.label(applied+" confirmed  ·  "+failed+" skipped, canceled or failed",16,MUTE));
+     result.addView(a.label("Check your gallery before emptying Trash. Session-only choices clear on exit.",14,MUTE));
      done.addView(a.primary("Finish",this::quit));return;
    }
    int kind=a.plan.kind(todo.peek());batch.clear();
@@ -109,7 +111,12 @@ final class Review {
  void result(int code,boolean ok){
    if(code<100||!a.external||batch.isEmpty())return;
    if(ok&&code==100+MOVE){files();return;}
-   if(ok)applied+=batch.size();else failed+=batch.size();next();
+   if(ok){
+     applied+=batch.size();
+     if(code==100+TRASH)sweeping=true;
+     if(code==100+STAR)filing=true;
+   }else failed+=batch.size();
+   next();
  }
  void files(){
    a.worker.execute(()->{
@@ -120,7 +127,7 @@ final class Review {
      }
      a.runOnUiThread(()->{
        if(a.isDestroyed())return;
-       applied+=paths.size();failed+=batch.size()-paths.size();
+       if(!paths.isEmpty())filing=true;applied+=paths.size();failed+=batch.size()-paths.size();
        for(String p:paths){a.recent.remove(p);ArrayList<String> old=new ArrayList<>(a.recent);a.recent.clear();a.recent.add(p);a.recent.addAll(old);}
        next();
      });
