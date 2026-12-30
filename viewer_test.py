@@ -10,6 +10,12 @@ def tree():
 def find(text):
     for _ in range(3):
         ui=tree()
+        if any(n.get('text')=="Pixel Launcher isn't responding" for n in ui.iter('node')):
+            wait=next(n for n in ui.iter('node') if n.get('text')=='Wait')
+            x,y,u,v=map(int,re.findall(r'\d+',wait.get('bounds')))
+            shell('input','tap',str((x+u)//2),str((y+v)//2))
+            time.sleep(2)
+            continue
         for node in ui.iter('node'):
             if node.get('text','').casefold()==text.casefold():return node
         time.sleep(1)
